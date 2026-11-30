@@ -207,7 +207,7 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 ## 5. Phân công
 
 ### 5.0. Nguyên tắc chia việc để ít phải chờ nhau
-Đường găng tự nhiên của dự án là **dữ liệu (TV1) → đặc trưng (TV2) → mô hình dùng đặc trưng (TV3 Hybrid, TV4)**. Năm quy tắc dưới đây cắt ngắn đường găng này:
+Đường găng tự nhiên của dự án là **dữ liệu (TV1) → đặc trưng (TV2) → mô hình dùng đặc trưng (TV3 Hybrid, TV4)**. Các quy tắc dưới đây cắt ngắn đường găng này:
 
 1. **Chốt 3 hợp đồng giao diện trong 2 ngày đầu** (ai cũng code theo được mà không cần dữ liệu thật):
    - **C1 – Schema dữ liệu** (3.8): TV1 chốt, kèm `sample_debug.jsonl` ngày 2–3.
@@ -224,6 +224,7 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 4. **Chuyển bớt việc khỏi TV1 ở Tuần 1–2:** dựng ST1–ST2 → **TV5**; `validate.py`, MinHash, probe → **TV6** (demo chỉ thực sự cần model từ Tuần 4); script sinh → **TV4**. TV1 chỉ còn: làm sạch, rút mẫu, sinh Qwen, ghép.
 5. **Cân bằng tải Tuần 3–4:** người rảnh sau đường găng nhận phần P1: **TV2** làm QLoRA và bản Lite; **TV1** làm `breakdown_plots.py`, ST3 và bài toán 3 lớp. TV3 chỉ giữ PhoBERT Doc + Hybrid; TV5 giữ PhoBERT Boundary + đánh giá.
 6. **Model chỉ dùng văn bản không chờ đặc trưng:** PhoBERT Doc (TV3) và PhoBERT Boundary (TV5) chỉ cần `data-v1`, chạy song song với lúc TV2 trích đặc trưng. TV3 làm Hybrid sau khi có cache.
+7. **Bắt buộc chạy thử trên 20 mẫu (`data/sample_debug.jsonl`) trước khi lên GPU hoặc nhờ chạy hộ:** mọi script trích đặc trưng, huấn luyện và suy luận (của tất cả thành viên, kể cả `PhoBERT Doc/Boundary`, `Hybrid`, `SeqXGPT`, `QLoRA`) phải nhận đường dẫn qua tham số CLI, chạy thông suốt trọn vẹn 1 vòng end-to-end trên `data/sample_debug.jsonl` bằng máy cá nhân (kèm cache giả nếu cần) và xuất thử đúng định dạng file dự đoán **C3** không lỗi trước khi đưa lên đốt giờ GPU Kaggle hoặc nhờ thành viên khác bấm chạy hộ.
 
 **Bảng bàn giao (ai cần gì, từ ai, khi nào, trong lúc chờ làm gì):**
 
@@ -328,7 +329,7 @@ Gộp `dataset_download.py` và `scripts/download_data.py` (trùng chức năng)
 | **5** | Đánh giá toàn diện | **TV5 (chủ trì) + TV1 + TV2:** Core ID/OOD, Calib, ST1–ST3, breakdown, paired bootstrap, baseline tầm thường. **TV6:** tích hợp demo. Mọi người viết phần báo cáo của mình. |
 | **6** | Buffer | Phần trễ; test `docker compose up --build` trên máy CPU sạch; báo cáo, slide, video dự phòng. |
 
-Mọi script nhận đường dẫn dữ liệu qua tham số ⇒ đổi `sample_500` → `data-v1` không cần sửa code.
+Mọi script nhận đường dẫn dữ liệu qua tham số ⇒ đổi `sample_debug` → `sample_500` → `data-v1` không cần sửa code.
 
 ---
 
