@@ -1,0 +1,14 @@
+# Phần TV2 (trích đặc trưng, zero-shot, QLoRA) — cài thêm sau requirements.txt:
+#   pip install -r requirements.txt -r requirements-tv2.txt
+# transformers PHẢI <= 4.47.x: code MPT của vinai/PhoGPT-4B (trust_remote_code) import
+# LlamaLinearScalingRotaryEmbedding / LlamaDynamicNTKScalingRotaryEmbedding, đã bị xóa từ 4.48.
+torch>=2.6
+transformers==4.47.1
+accelerate>=1.0,<1.3
+peft==0.14.0
+bitsandbytes>=0.45
+einops
+sentencepiece
+safetensors
+numpy
+pytest
