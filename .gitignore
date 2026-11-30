@@ -8,6 +8,7 @@ __pycache__/
 *.pdf
 General Plan.txt
 topic-registration-form.md
+de-tai-ung-dung-2024-2026.md
 
 # Kho dữ liệu thô & các tập dữ liệu lớn (lưu trên Hugging Face Hub / Kaggle Dataset)
 datasets/
@@ -17,6 +18,7 @@ data/processed/
 data/calib/
 data/stress_test/
 data/features_cache/
+preds/
 !data/sample_debug.jsonl
 
 # Trọng số mô hình

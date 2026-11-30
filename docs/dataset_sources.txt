@@ -1,6 +1,8 @@
 DANH SÁCH NGUỒN DATASET CÔNG KHAI (PUBLIC)
 Đề tài: Phát hiện văn bản tiếng Việt do AI sinh ra và văn bản lai Người–AI
 Cập nhật: 2026-11-26 (số lượng kiểm tra qua Hugging Face API)
+Tải dữ liệu thô: python scripts/download_raw_datasets.py  (chỉ TV1; thành viên khác dùng scripts/download_data.py)
+Cách dùng từng bộ trong data-v1: xem docs/PROJECT_PLAN.md mục 3.1
 
 ======================================================================
 A. DATASET CÓ CẶP HUMAN – AI (dùng trực tiếp cho detection)
@@ -46,6 +48,7 @@ B. DATASET CHỈ CÓ VĂN BẢN NGƯỜI VIẾT (làm mồi sinh mixed / thêm d
    Link HF : https://huggingface.co/datasets/vietgpt/binhvq_news_vi
    Bản gốc : https://github.com/binhvq/news-corpus
    Số lượng: 19,365,593 đoạn (bản HF không có ID bài -> nên dùng bản gốc GitHub)
+   Trạng thái: KHÔNG DÙNG trong data-v1 (đã bỏ khỏi pipeline, không tải)
 
 8. Vietnamese Wikipedia (clean)
    Link    : https://huggingface.co/datasets/lantian520/vietnamese-wikipedia-clean
