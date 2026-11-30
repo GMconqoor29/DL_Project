@@ -1,6 +1,6 @@
 # Vietnamese AI-Generated & Mixed Human–AI Text Dataset (`data-v1`)
 
-Thư mục này chứa tài liệu mô tả, file mẫu debug ([sample_debug.jsonl](./sample_debug.jsonl)) và bộ dữ liệu chính thức **`data-v1`** tuân thủ [Detailed_Project_Plan_v3.md](../Detailed_Project_Plan_v3.md), được phân phối qua Hugging Face Hub: **`DLProject05/vi-mixed-ai-detection`**.
+Thư mục này chứa tài liệu mô tả, file mẫu debug ([sample_debug.jsonl](./sample_debug.jsonl)) và bộ dữ liệu chính thức **`data-v1`** tuân thủ [docs/PROJECT_PLAN.md](../docs/PROJECT_PLAN.md), được phân phối qua Hugging Face Hub: **`DLProject05/vi-mixed-ai-detection`**.
 
 ---
 
@@ -31,7 +31,7 @@ data/
 ├── processed/                # Tập Core Benchmark (5,486 mẫu: train, val, test, sample_500, dataset_stats.json, probe_report.json)
 ├── calib/                    # Human Calibration Pool (1,000 mẫu Người: val_calib.jsonl, test_calib.jsonl)
 ├── stress_test/              # 3 bộ kiểm thử mở rộng (Test-only: VTP, ICCIES, Text-Rewriting)
-└── features_cache/           # Đặc trưng xác suất trích từ cặp PhoGPT-4B / Qwen-0.5B (TV2 & TV6)
+└── features_cache/           # Đặc trưng xác suất (hợp đồng C2, docs/PROJECT_PLAN.md mục 3.9) từ cặp PhoGPT-4B / Qwen-0.5B (TV2 & TV6) — chưa phát hành
 ```
 
 ---
@@ -44,7 +44,7 @@ data/
 | :--- | :---: | :---: | :---: | :---: | :--- | :---: |
 | **`train.jsonl`** | **3,500** | 1,000 | 1,000 | 1,500 | 100% ID (`Sailor2-8B`: 780, `Qwen2.5-7B`: 1,720) | 323.8 / 313.6 / 311.4 từ |
 | **`val.jsonl`** | **749** | 220 | 199 | 330 | 100% ID (`Sailor2-8B`: 150, `Qwen2.5-7B`: 379) | 324.4 / 313.3 / 308.5 từ |
-| **`test.jsonl`** | **1,237** | 320 | 399 | 518 | **539 ID** (`Sailor2`: 70, `Qwen2.5`: 149, `Human ID`: 170) + **698 OOD Gen** (`Gemma-3-12B`: 200, `Llama-3.1-8B`: 498) + `Human OOD`: 150 | 333.5 / 333.8 / 334.1 từ |
+| **`test.jsonl`** | **1,237** | 320 | 399 | 518 | **389 ID** (`Sailor2`: 70, `Qwen2.5`: 149, `Human ID`: 170) + **848 OOD** (`Gemma-3-12B`: 200, `Llama-3.1-8B`: 498, `Human OOD`: 150) | 333.5 / 333.8 / 334.1 từ |
 | **Tổng Core** | **5,486** | **1,540** | **1,598** | **2,348** | **0% giao `source_article_id`, MinHash `Jaccard < 0.8`** | **6–24 câu, 150–650 từ** |
 
 * **Phân bố miền trên toàn Core:** Báo chí (`4,705` mẫu — 85.8%), Wikipedia (`486` mẫu — 8.9%), Sách tiếng Việt (`295` mẫu — 5.4%) — cả 3 lớp `Human`, `AI thuần` và `Mixed` đều có đủ 3 miền.

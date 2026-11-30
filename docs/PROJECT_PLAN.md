@@ -1,10 +1,39 @@
-# Kế Hoạch Chi Tiết Thực Hiện Dự Án — v3 (đã rà soát)
+# Kế Hoạch Chi Tiết Thực Hiện Dự Án (plan v3 — bản duy nhất)
 
 **Đề tài:** Phát hiện Văn bản Tiếng Việt do AI sinh ra và Văn bản Lai Người–AI
 **Quy mô:** 6 thành viên · 5 tuần + 1 tuần buffer · Kaggle 2×T4
-**Nền tảng:** Binoculars (`2401.12070`), VietBinoculars (`2509.26189`), ViDetect (`2405.03206`), SeqXGPT, Fast-DetectGPT; code hiện có: `src/data/preprocess.py`, `src/data/merge_generated.py`, `src/data/text_utils.py`, `scripts/kaggle_vllm_generate.py`.
+**Nền tảng:** Binoculars (`2401.12070`), VietBinoculars (`2509.26189`), ViDetect (`2405.03206`), SeqXGPT, Fast-DetectGPT.
 
-Bảng thay đổi so với `Detailed_Project_Plan.md` (bản trên `main`) và lý do: xem **Phụ lục A**.
+**Tài liệu liên quan:** [`README.md`](../README.md) (cài đặt, cấu trúc repo) · [`data/README.md`](../data/README.md) (thống kê thực tế của `data-v1`) · [`dataset_sources.txt`](./dataset_sources.txt) (nguồn, giấy phép) · GitHub Issues #5–#10 (checklist từng thành viên).
+Nếu số liệu trong plan (mục tiêu thiết kế) khác `data/README.md` (đã đo trên dữ liệu phát hành), **`data/README.md` là số liệu đúng**; độ lệch được ghi ở mục 0.
+Bảng thay đổi so với plan v1 và lý do: xem **Phụ lục A**.
+
+---
+
+## 0. Trạng thái hiện tại (cập nhật 2026-11-30)
+
+| Hạng mục | Trạng thái | Chi tiết |
+|---|---|---|
+| G0, G2, G3a, G3b | ✅ Đạt | Probe shortcut cả 6 bài ≤ 0.65 (`data/processed/probe_report.json`); `validate.py` qua |
+| `data-v1` (Core + Calib + Stress ST1–ST3) | ✅ Đóng băng, trên HF `DLProject05/vi-mixed-ai-detection` | Số liệu thực tế: `data/README.md` |
+| C1 (schema dữ liệu) | ✅ Chốt | Mục 3.8 |
+| C2 (cache đặc trưng) | ⏳ TV2 chốt | Mục 3.9 |
+| C3 (file dự đoán) | ⏳ TV5 chốt | Mục 3.10 |
+| G1 (PhoGPT pair) | ⏳ TV2 | Mục 4.2 |
+
+**Độ lệch của `data-v1` so với thiết kế (đã chấp nhận):**
+- Core **5,486** (thiết kế 5,490): Val 749, Test 1,237 (389 ID + 848 OOD); AI thuần 1,598, Mixed 2,348.
+- ST1 **911** (thiết kế 738; thêm cả Gemma-3-12B). **ST3 đã dựng xong và nằm trong `data-v1`** (3,872 mẫu, thiết kế ~300–500) — không còn phát hành riêng `stress-v1b`.
+- Khối lượng trích đặc trưng vì vậy là **~12,270 bài** (Core 5,486 + Calib 1,000 + ST1 911 + ST2 1,000 + ST3 3,872), không phải ~8,800 ⇒ xem lại ước lượng ở 4.1 và G1.
+
+| TV | Vai trò | Issue |
+|---|---|---|
+| TV1 | Data Engineer & Mixed-Text Pipeline | #5 |
+| TV2 | Zero-shot & Feature Extraction | #6 |
+| TV3 | Supervised Doc-level & Hybrid | #7 |
+| TV4 | Boundary SeqXGPT-style & Decoding | #8 |
+| TV5 | Boundary PhoBERT & Evaluation Lead | #9 |
+| TV6 | MLOps, Data QA & Web Demo | #10 |
 
 ---
 
@@ -65,7 +94,7 @@ flowchart TD
 
 ## 3. Dữ liệu
 
-### 3.1. Nguồn (9 bộ, ~7.8 GB, chỉ ở local, tải bằng `dataset_download.py`)
+### 3.1. Nguồn (9 bộ, ~7.8 GB, chỉ ở local, tải bằng `scripts/download_raw_datasets.py`; danh sách đầy đủ: `docs/dataset_sources.txt`)
 - **A1** `vietnamese-news`: `train` 41,345 cặp Sailor2-8B · `validation` 19,129 cặp Sailor2-8B · `test` 7,222 cặp Gemma-3-12B.
 - **A2/A3/A4/B6** họ Vũ Trọng Phụng (cùng 369 đoạn gốc) → **chỉ Stress-Test**.
 - **A5** ICCIES 2025 (GPT-4o-mini, Gemini 1.5 Flash, DeepSeek) → **chỉ Stress-Test**.
@@ -82,7 +111,7 @@ flowchart TD
 6. **A4:** bỏ dòng lẫn tiếng Mã Lai (tỷ lệ ký tự có dấu tiếng Việt < 5%).
 7. **Khử trùng lặp:** chuẩn hóa (lowercase, bỏ dấu câu) + **MinHash 5-gram ký tự, Jaccard ≥ 0.8**, chạy giữa **mọi cặp tập**: Train ↔ Val ↔ Test ↔ Calib ↔ Stress-Test (kể cả A1-train ↔ A1-val/test, vì cùng sự kiện tin tức có thể được viết lại). So khớp 80 ký tự đầu chỉ là bước lọc nhanh.
 
-### 3.3. Tập Core (5,490 mẫu)
+### 3.3. Tập Core (thiết kế 5,490 mẫu; thực tế `data-v1`: 5,486 — xem mục 0)
 Ba lô bài gốc **rời nhau** theo `source_article_id`. Rút **phân tầng theo bin độ dài và miền** (thêm `topic` nếu A1 có cột chủ đề — TV1 kiểm tra ở G0; code hiện chỉ phân tầng theo độ dài), `SEED = 42`.
 
 | Split | Human | AI thuần | Mixed | Tổng |
@@ -132,14 +161,14 @@ Mỗi probe là Logistic Regression trên Train, đo AUROC trên Val. **Ngưỡn
 
 Chạy cả 5 probe trên `sample_500` ngay cuối Tuần 1 để phát hiện sớm; quyết định chính thức ở **G3a** (4 probe không cần Mixed, trên `data-v1a`) và **G3b** (probe có Mixed, trên `data-v1`). Kết quả probe đưa vào phụ lục báo cáo.
 
-### 3.7. Stress-Test (chỉ test; ST1–ST2 nằm trong `data-v1`, ST3 phát hành riêng `stress-v1b`)
+### 3.7. Stress-Test (chỉ test; ST1–ST3 đều nằm trong `data-v1`, thư mục `stress_test/`)
 | # | Bộ | Mục đích | Kích thước |
 |---|---|---|---|
-| ST1 (P0) | A2 Vũ Trọng Phụng | OOD miền văn học | 738 |
-| ST2 (P0) | A5 ICCIES | LLM thương mại, sau MinHash dedup | ~1,000 cân bằng |
-| ST3 (P1) | A4 (AI_text → paraphrase_1 → paraphrase_2 → humanized) + A3 (theo nhiệt độ) | Độ bền; đường suy giảm AUROC | ~300–500 |
+| ST1 (P0) `test_vtp_domain.jsonl` | A2 Vũ Trọng Phụng | OOD miền văn học | 911 |
+| ST2 (P0) `test_iccies_commercial.jsonl` | A5 ICCIES | LLM thương mại, sau MinHash dedup | ~1,000 cân bằng |
+| ST3 (P1) `test_rewriting_robustness.jsonl` | A4 (human → AI_text → paraphrase_1 → paraphrase_2 → humanized) | Độ bền; đường suy giảm AUROC | 3,872 |
 
-Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và chuẩn hóa như 3.2. ST3 là P1 nên được phát hành riêng ở Tuần 3 dưới tên **`stress-v1b`**, không chạm vào dữ liệu Core đã đóng băng; nhờ cache khóa theo hash, TV2/TV6 chỉ trích thêm phần mới (~1 giờ GPU).
+Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và chuẩn hóa như 3.2. ST3 đã có sẵn trong `data-v1` nên **trích đặc trưng ST3 sau cùng** (lớn nhất, P1); nếu thiếu giờ GPU thì chỉ trích ST3 bằng cặp Qwen-0.5B hoặc lấy mẫu con.
 
 ### 3.8. Schema (`.jsonl`)
 ```json
@@ -164,6 +193,28 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 **Quy ước ranh giới duy nhất:** `boundary_sentence_idx` = $b \in \{0,\dots,N\}$ = chỉ số 0-based của câu AI đầu tiên; **$b=0$ ⇒ 100% AI, $b=N$ ⇒ 100% Người** (bỏ `-1`; sửa cả `make_ready_record` trong `preprocess.py` lẫn `validate_all_splits` trong `merge_generated.py`). Bất biến: `sentence_labels[i] == int(i >= b)`. `subset` ∈ {`core`, `calib`, `stress`}.
 **Nhãn Doc:** nhị phân *human (0) vs ai + mixed (1)*; báo cáo thêm theo từng `doc_type`.
 
+### 3.9. Hợp đồng C2 — Cache đặc trưng (TV2 chốt)
+Một file `.pt` mỗi split (`features_cache/<pair>/<split>.pt`, `<pair>` ∈ {`phogpt4b`, `qwen05b`}), là `dict` khóa theo `sample_id`; mỗi bài gồm ($L$ = số token, không padding):
+
+| Trường | Kiểu | Shape | Ý nghĩa |
+|---|---|---|---|
+| `text_sha1` | `str` | — | SHA-1 của `full_text`; khác ⇒ trích lại bài đó |
+| `logp_M1`, `logp_M2` | float16 | $(L,)$ | $\log p(x_t \mid x_{<t})$ theo observer / performer |
+| `xent_12` | float16 | $(L,)$ | $-\sum_v p_{M_1}(v)\log p_{M_2}(v)$ |
+| `ent_1`, `ent_2` | float16 | $(L,)$ | Entropy của $M_1$, $M_2$ |
+| `var_1` | float16 | $(L,)$ | $\tilde\sigma_t^2$ của $M_1$ (Fast-DetectGPT) |
+| `rank_M2` | int32 | $(L,)$ | Hạng của token thật theo $M_2$ (1 = cao nhất) |
+| `char_offsets` | int32 | $(L, 2)$ | `[start, end)` của token trên `full_text` (căn token → câu) |
+
+Đặc tả chi tiết (token đầu, cắt ở 1,024 token, metadata model) do TV2 ghi trong docstring của `scripts/extract_features.py` cùng **cache giả** cho `data/sample_debug.jsonl`.
+
+### 3.10. Hợp đồng C3 — File dự đoán (TV5 chốt)
+Mỗi model xuất `preds/<model>_<split>.jsonl`, mỗi dòng một bài:
+```json
+{"sample_id": "...", "doc_score": 0.912, "sent_probs": [0.1, 0.2, 0.9], "b_hat": 2}
+```
+`doc_score` càng cao càng giống AI; model chỉ có Doc-level ghi `sent_probs: null, b_hat: null`. `metrics.py` (TV5) chỉ đọc định dạng này. Demo (TV6) dùng interface mở rộng `predict(text, mode) -> {doc_score, doc_pred_label, sent_probs, sentences, b_hat}` (issue #10).
+
 ---
 
 ## 4. Tính toán, lưu trữ, cổng quyết định
@@ -172,14 +223,14 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 | Tác vụ | Ai | Ước lượng (đo lại ở G1/G2) |
 |---|---|---|
 | Sinh ~3,300 continuation (vLLM fp16, TP=2) | TV1 (Qwen) + TV4 (Llama) | ~3–5 giờ |
-| PhoGPT-4B + 4B-Chat, ~8,800 bài (Core 5,490 + Calib 1,000 + ST ~2,300), ctx 1,024, mỗi model 1 GPU | TV2 + TV6 | ~6–8 giờ, chia 2 tài khoản |
+| PhoGPT-4B + 4B-Chat, **~12,270 bài** (Core 5,486 + Calib 1,000 + ST1–ST3 5,783), ctx 1,024, mỗi model 1 GPU | TV2 + TV6 | ~8.5–11 giờ (ngoại suy từ ~6–8 giờ/8,800 bài; đo lại ở G1), chia 2 tài khoản |
 | Cặp Qwen2.5-0.5B, cùng tập | TV2 | ~1 giờ |
 | PhoBERT Doc / Boundary | TV3, TV5 | ~1–2 giờ/lần × 3 seed |
 | QLoRA Qwen2.5-1.5B (P1) | TV2 | ~3–4 giờ |
 | Hybrid end-to-end (fine-tune PhoBERT + $f_{stat}$, 3 seed) | TV3 | ~1–2 giờ/lần, 1 T4 |
 | SeqXGPT, decoding | TV4 | CPU / 1 T4 |
 
-**Ngân sách GPU theo tài khoản (giờ, cả dự án):** TV1 ~6 (sinh Qwen) · TV4 ~4 (sinh Llama) · TV2 ~8 (trích ½ + Qwen-0.5B) + ~4 (QLoRA) · TV6 ~5 (trích ½) · TV3 ~8 (PhoBERT Doc + Hybrid, 3 seed) · TV5 ~6 (PhoBERT Boundary, 3 seed). Không tài khoản nào vượt 30 giờ/tuần.
+**Ngân sách GPU theo tài khoản (giờ, cả dự án):** TV1 ~6 (sinh Qwen) · TV4 ~4 (sinh Llama) · TV2 ~7 (trích ½ + Qwen-0.5B) + ~4 (QLoRA) · TV6 ~6 (trích ½) · TV3 ~8 (PhoBERT Doc + Hybrid, 3 seed) · TV5 ~6 (PhoBERT Boundary, 3 seed). Không tài khoản nào vượt 30 giờ/tuần.
 
 **Lưu ý kỹ thuật PhoGPT:** chung tokenizer (kiểm tra vocab giống hệt); PhoGPT (kiến trúc MPT) thường chạy bf16 nhưng T4 chỉ có fp16 ⇒ ở G1 kiểm tra NaN/overflow trong logits và so điểm fp16 với fp32 trên 20 mẫu. Khi 2 model ở 2 GPU, chuyển logits (float32) của observer sang GPU performer theo từng batch, tính xong giải phóng ngay. **Context 1,024 token** (PhoGPT hỗ trợ 8k; ≤ 650 từ ≈ ≤ 1,000 token); báo cáo % bài bị cắt theo nhãn (mục tiêu ≈ 0%).
 
@@ -187,7 +238,7 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 | Gate | Khi nào | Điều kiện đạt | Nếu không đạt |
 |---|---|---|---|
 | **G0** | Tuần 1, ngày 2 | Xác định chắc cột AI của A1 có/không chứa prompt; đã xử lý | Chặn mọi bước sau cho tới khi xong |
-| **G1** | Cuối Tuần 1 | PhoGPT pair: 100 mẫu không NaN ở fp16; ước lượng toàn bộ ≤ 10 giờ; AUROC VietBinoculars > 0.8 | Chuyển sang cặp `Qwen2.5-1.5B` / `1.5B-Instruct` (nêu rõ chồng họ với generator) |
+| **G1** | Cuối Tuần 1 | PhoGPT pair: 100 mẫu không NaN ở fp16; ước lượng Core + Calib + ST1–ST2 (~8,400 bài) ≤ 10 giờ (ST3 tính riêng); AUROC VietBinoculars > 0.8 | Chuyển sang cặp `Qwen2.5-1.5B` / `1.5B-Instruct` (nêu rõ chồng họ với generator) |
 | **G2** | Cuối Tuần 1 | Phiên bản vLLM đã pin chạy trên T4; 20 mẫu/model đạt QC; throughput đủ xong ≤ 6 giờ | Giảm Mixed còn ~1,200 (Train 750 / Val 170 / Test-ID 80 / Test-OOD 200), giữ tỷ lệ miền; Llama → SeaLLMs-v3 nếu chất lượng kém |
 | **G3a** | Tuần 2, ngày 1 (CPU, < 1 giờ) | 4 probe không cần Mixed (câu đầu, câu cuối Human vs AI, độ dài, ký tự) ≤ 0.65 trên `data-v1a`; `validate.py` qua | TV2 chưa trích; sửa làm sạch/lấy mẫu, **tối đa 2 ngày** |
 | **G3b** | Giữa Tuần 2 | Probe câu cuối Human vs Mixed và probe ranh giới ≤ 0.65 trên `data-v1` | Sửa hậu xử lý phần sinh, **tối đa 2 ngày**; quá hạn thì đóng băng và nêu kết quả probe là giới hạn |
@@ -198,7 +249,8 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 |---|---|---|
 | `datasets/` thô | Local TV1 (gitignored) | Không upload lại |
 | Code, plan, `data/sample_debug.jsonl` | GitHub | Không commit file > 10 MB |
-| `processed/`, `calib/`, `stress_test/`, `features_cache/` (1 file/split, float16), `weights/` | HF Organization (**private** đến khi nộp) + Kaggle Dataset | Version tag (`data-v1`…); mọi kết quả ghi version dữ liệu + seed + commit |
+| `weights/` (checkpoint) | HF Model `DLProject05/vi-mixed-ai-weights` (private) | Tên repo khai báo trong `.env.example` |
+| `processed/`, `calib/`, `stress_test/`, `features_cache/` (1 file/split, float16) | HF Dataset `DLProject05/vi-mixed-ai-detection` (**private** đến khi nộp) + Kaggle Dataset | Version tag (`data-v1`…); mọi kết quả ghi version dữ liệu + seed + commit |
 
 `data-v1` (gồm Core, Calib **và Stress-Test**) đóng băng giữa Tuần 2 sau G3b; đổi dữ liệu ⇒ tăng version và chạy lại cache.
 
@@ -215,14 +267,14 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
    - **C3 – Định dạng file dự đoán**: mọi model xuất `preds/<model>_<split>.jsonl` với `{sample_id, doc_score, sent_probs[], b_hat}`; TV5 viết `metrics.py` chỉ đọc file này, TV6 dùng cùng định dạng cho demo qua interface `predict(text) -> {doc_score, sent_probs, b_hat}`. ⇒ Đánh giá và demo không phụ thuộc vào việc model nào xong trước.
 2. **Phát hành dữ liệu theo đợt** thay vì chờ toàn bộ:
    - `sample_500` (cuối Tuần 1): đủ 3 loại nhãn. Ngay khi QC G2 đạt (ngày 4–5), TV1/TV4 sinh thật **~150 Mixed-Qwen + 30 AI-Qwen + 20 Mixed-Llama** (~15 phút vLLM) từ các mồi đã định sẵn cho Train/Test ⇒ các văn bản này được **dùng lại trong `data-v1`**, không lãng phí và không rò rỉ.
-   - **`data-v1a`** (Tuần 2, ngày 1): mọi phần **không cần sinh** — Human 1,540, Sailor2 1,000, Gemma 200, Calib 1,000, Stress-Test ~2,300 (**~6,000 bài**, ≈ 70% khối lượng trích đặc trưng). TV2 chỉ bắt đầu trích sau khi **G3a** đạt.
+   - **`data-v1a`** (Tuần 2, ngày 1): mọi phần **không cần sinh** — Human 1,540, Sailor2 1,000, Gemma 200, Calib 1,000, Stress-Test ST1–ST2 ~1,900 (**~6,000 bài**; thực tế `data-v1` phát hành một lần, ST3 thêm 3,872 bài). TV2 chỉ bắt đầu trích sau khi **G3a** đạt.
    - **`data-v1`** (giữa Tuần 2): thêm phần sinh (~2,550 bài còn lại) sau **G3b**; TV2 trích tiếp.
    - Cache khóa bằng `sample_id` + hash văn bản ⇒ nếu G3 buộc sửa dữ liệu, chỉ trích lại phần bị thay đổi.
    - **Chống rò rỉ khi dùng lại văn bản sinh sớm:** `source_article_id` và split của ~200 mẫu sinh trong Tuần 1 được ghi vào `reserved_ids.json`; khi chạy lại `preprocess.py`, các ID này bị loại khỏi mọi lượt rút khác và giữ nguyên split. `validate.py` kiểm tra mỗi `source_article_id` xuất hiện **đúng một lần** trên toàn bộ Core + Calib + Stress.
    - **`sample_500` chỉ gồm bài Train/Val.** Mọi việc debug và chọn siêu tham số chỉ dùng phần train/val; **không ai đọc `test`, `calib`, `stress` trước Tuần 5** (trừ TV6 chạy `validate.py`, vốn không xem nhãn dự đoán).
 3. **Dùng song song 4 tài khoản Kaggle ở Tuần 2:** TV1 sinh Qwen, **TV4 sinh Llama** (TV4 vốn phải chờ cache), **TV2 và TV6** mỗi người chạy một nửa phần trích đặc trưng (cùng một notebook, cùng Kaggle Dataset). TV4 sở hữu script sinh (pin vLLM, sửa script) để TV1 không phải gánh.
 4. **Chuyển bớt việc khỏi TV1 ở Tuần 1–2:** dựng ST1–ST2 → **TV5**; `validate.py`, MinHash, probe → **TV6** (demo chỉ thực sự cần model từ Tuần 4); script sinh → **TV4**. TV1 chỉ còn: làm sạch, rút mẫu, sinh Qwen, ghép.
-5. **Cân bằng tải Tuần 3–4:** người rảnh sau đường găng nhận phần P1: **TV2** làm QLoRA và bản Lite; **TV1** làm `breakdown_plots.py`, ST3 và bài toán 3 lớp. TV3 chỉ giữ PhoBERT Doc + Hybrid; TV5 giữ PhoBERT Boundary + đánh giá.
+5. **Cân bằng tải Tuần 3–4:** người rảnh sau đường găng nhận phần P1: **TV2** làm QLoRA và bản Lite; **TV1** làm `breakdown_plots.py` và bài toán 3 lớp (ST3 đã xong trong `data-v1`). TV3 chỉ giữ PhoBERT Doc + Hybrid; TV5 giữ PhoBERT Boundary + đánh giá.
 6. **Model chỉ dùng văn bản không chờ đặc trưng:** PhoBERT Doc (TV3) và PhoBERT Boundary (TV5) chỉ cần `data-v1`, chạy song song với lúc TV2 trích đặc trưng. TV3 làm Hybrid sau khi có cache.
 7. **Bắt buộc chạy thử trên 20 mẫu (`data/sample_debug.jsonl`) trước khi lên GPU hoặc nhờ chạy hộ:** mọi script trích đặc trưng, huấn luyện và suy luận (của tất cả thành viên, kể cả `PhoBERT Doc/Boundary`, `Hybrid`, `SeqXGPT`, `QLoRA`) phải nhận đường dẫn qua tham số CLI, chạy thông suốt trọn vẹn 1 vòng end-to-end trên `data/sample_debug.jsonl` bằng máy cá nhân (kèm cache giả nếu cần) và xuất thử đúng định dạng file dự đoán **C3** không lỗi trước khi đưa lên đốt giờ GPU Kaggle hoặc nhờ thành viên khác bấm chạy hộ.
 
@@ -240,13 +292,13 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 | TV2 (QLoRA, Lite) | cache Qwen-0.5B, code Hybrid/SeqXGPT | TV2, TV3, TV4 | T3 | ngưỡng zero-shot |
 | TV6 | checkpoint | TV3/4/5 | T4 | `validate.py`, probe, trích đặc trưng; demo với model giả theo interface C3 |
 
-### 👤 TV1 — Data Engineer & Mixed-Text Pipeline (đường găng — chỉ giữ việc trên đường găng)
+### 👤 TV1 — Data Engineer & Mixed-Text Pipeline (đường găng — chỉ giữ việc trên đường găng) · issue #5
 - G0; làm sạch 3.2; rút Core + Calib (3.3, 3.4); sinh **Qwen** và ghép theo 3.5 (Llama do TV4 chạy cùng script).
 - Sửa `preprocess.py` / `merge_generated.py` / `text_utils.py`: cắt đầu đối xứng; chuẩn hóa ký tự; `length_ok()` chung; pool Wiki/Books lớn hơn (3.3); mồi AI-Qwen có Wiki/Books; thêm 100 AI-Llama và 40 Người Wiki/Books ở OOD; $b = N$; sinh dư 20%. (Script sinh do TV4 sửa; MinHash dedup do TV6 viết trong `validate.py`.)
-- **Tuần 3–4:** `breakdown_plots.py`; **ST3 (P1)**; bài toán 3 lớp (P1); thống kê dữ liệu và phân tích lỗi cho báo cáo.
+- **Tuần 3–4:** `breakdown_plots.py`; bài toán 3 lớp (P1); (ST3 đã xong trong `data-v1`); thống kê dữ liệu và phân tích lỗi cho báo cáo.
 - **Bàn giao:** C1 + `sample_debug.jsonl` (T1 ngày 2–3); mồi QC cho TV4 (T1 ngày 4); `sample_500.jsonl` có ~200 văn bản sinh thật (cuối T1); `prompts_to_generate.jsonl` cho Qwen và Llama (đầu T2, cùng `data-v1a`); `data-v1a` (đầu T2); `data-v1` (giữa T2); bảng thống kê (nhãn × miền × độ dài × generator, tỷ lệ bị loại).
 
-### 👤 TV2 — Zero-shot & Feature Extraction
+### 👤 TV2 — Zero-shot & Feature Extraction · issue #6
 - **Quy ước vai trò (theo code chính thức của Binoculars):** observer $M_1$ = `PhoGPT-4B`, performer $M_2$ = `PhoGPT-4B-Chat`.
   $\log\text{PPL}_{M_2}(s) = -\frac{1}{L}\sum_t \log p_{M_2}(x_t \mid x_{<t})$;
   $\log\text{X-PPL}_{M_1,M_2}(s) = -\frac{1}{L}\sum_t \sum_v p_{M_1}(v \mid x_{<t}) \log p_{M_2}(v \mid x_{<t})$;
@@ -256,22 +308,22 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 - **Cache mỗi token (không trùng lặp):** `logp_M1`, `logp_M2`, `xent_12` $= -\sum_v p_{M_1}\log p_{M_2}$, `ent_1`, `ent_2` (entropy của $M_1$, $M_2$), `var_1` ($\tilde\sigma_t^2$ của $M_1$), `rank_M2`, `char_offsets`. Float16, 1 file/split; **khóa mỗi bài bằng `sample_id` + hash của `full_text`** ⇒ nếu dữ liệu đổi, `extract_features.py` chỉ trích lại bài có văn bản thay đổi. Kiểm tra: tái tính Binoculars/Fast-DetectGPT từ cache khớp tính trực tiếp (sai số < 1e-2).
 - Cùng bộ đặc trưng với cặp `Qwen2.5-0.5B` / `0.5B-Instruct` (Lite).
 - **Tuần 3–4 (sau khi xong cache):** **QLoRA (P1)** `Qwen2.5-1.5B`, 4-bit NF4, `r=16, α=32`, xếp hạng trên OOD; **bản Lite (P1)** — Hybrid Lite và SeqXGPT Lite huấn luyện trên cache Qwen-0.5B, dùng lại code của TV3/TV4.
-- **Thứ tự trích (để người sau không chờ):** C2 + cache giả (T1 ngày 3) → cache `sample_500` (cuối T1) → `data-v1a` (đầu T2, ~6,000 bài, TV2 + TV6 song song) → phần sinh còn lại của `data-v1` (~2,550 bài, cuối T2) → ST3 (`stress-v1b`, Tuần 3, ~1 giờ). Ghi theo đợt 500 bài; mỗi đợt xong đẩy ngay lên Kaggle Dataset.
+- **Thứ tự trích (để người sau không chờ):** C2 + cache giả (T1 ngày 3) → cache `sample_500` (cuối T1) → `data-v1a` (đầu T2, ~6,000 bài, TV2 + TV6 song song) → phần sinh còn lại của `data-v1` (~2,550 bài, cuối T2) → ST3 (3,872 bài, sau cùng; xem 3.7). Ghi theo đợt 500 bài; mỗi đợt xong đẩy ngay lên Kaggle Dataset.
 - **Ngưỡng:** Youden J và Closest-to-(0,1) trên Val core; **ngưỡng 1% FPR trên Val-Calib**. Đóng băng trước khi chạy Test.
 
-### 👤 TV3 — Supervised Doc-level & Hybrid
+### 👤 TV3 — Supervised Doc-level & Hybrid · issue #7
 - **PhoBERT Doc (P0):** `vinai/phobert-base-v2`, tách từ `pyvi` (cùng công cụ ở train và demo). Sliding window 256 subword, stride 128, tối đa 6 cửa sổ; attention pooling (chuẩn hóa theo số cửa sổ, không để mô hình đếm cửa sổ).
 - **Hybrid (P0):** $\hat y = \sigma(\text{MLP}([h_{\text{doc}} \,\|\, f_{\text{stat}}]))$, **huấn luyện end-to-end** (PhoBERT + nhánh $f_{\text{stat}}$ cùng lúc). Không ghép $h_{\text{doc}}$ của một PhoBERT đã fine-tune trên chính Train: trên Train vector đó gần như tách hoàn hảo, MLP sẽ bỏ qua $f_{\text{stat}}$ và ablation bị lệch. $f_{\text{stat}}$ **chỉ gồm đại lượng trung bình theo token** (không phụ thuộc độ dài): điểm Binoculars; Fast-DetectGPT **chuẩn hóa theo độ dài** $\frac{1}{L}\sum_t(\log p - \tilde\mu_t)/\sqrt{\frac1L\sum_t\tilde\sigma_t^2}$; mean/std log-prob theo câu; chênh lệch nửa đầu – nửa sau; độ sụt log-prob lớn nhất giữa hai câu liền kề. **Cấm:** `num_tokens`, `num_sentences`, `char_len` và mọi tổng chưa chia độ dài. Chuẩn hóa bằng thống kê của Train. Ablation: chỉ PhoBERT (= PhoBERT Doc) / chỉ $f_{\text{stat}}$ (LogReg và LightGBM) / Hybrid end-to-end.
 - Early stopping & chọn model trên **Val core**; 3 seed, báo cáo mean ± std.
 
-### 👤 TV4 — Boundary SeqXGPT-style & Decoding
+### 👤 TV4 — Boundary SeqXGPT-style & Decoding · issue #8
 - **Tuần 1 (chủ sở hữu script sinh):** pin phiên bản vLLM chạy trên T4; sửa `kaggle_vllm_generate.py` (bỏ dấu cách cuối prompt, cắt tại `\n\n`, không tự rơi 4-bit, ghi `gen_config`); sinh thử 20 mẫu Llama từ mồi QC của TV1 (ngày 4).
 - **Tuần 1–2 (trong lúc chờ cache):** chạy sinh **Llama** (AI thuần 100 + Mixed 400, +20%) trên tài khoản Kaggle của mình bằng script sinh (TV4 sở hữu, TV1 dùng chung); viết `smoothing.py` + unit test; viết bộ căn token–câu trên cache `sample_500`.
 - Căn token → câu bằng `char_offsets` + `sentence_char_spans` (token vắt qua 2 câu gán cho câu chứa ký tự đầu); unit test trên `sample_debug`.
 - Mô hình: đặc trưng token → 1D-CNN → pooling theo câu → BiLSTM 2 lớp → $p_j$; BCE theo câu có mask.
 - **`smoothing.py` (dùng chung):** $\hat b = \arg\max_{0\le b\le N}\big(\sum_{j<b}\log(1-p_j) + \sum_{j\ge b}\log p_j\big)$, $O(N)$ bằng prefix sum (kẹp $p_j$ vào $[10^{-6}, 1-10^{-6}]$). Đối chứng: không decoding (ngưỡng 0.5 từng câu).
 
-### 👤 TV5 — Boundary PhoBERT & Evaluation Lead (chủ sở hữu duy nhất `src/evaluation/`)
+### 👤 TV5 — Boundary PhoBERT & Evaluation Lead (chủ sở hữu duy nhất `src/evaluation/`) · issue #9
 - **Tuần 1–2:** chốt C3; **dựng ST1–ST2** (3.7) bằng các hàm đã có trong `preprocess.py`, áp cùng làm sạch 3.2, giao vào `data-v1a`; viết `metrics.py` + `bootstrap.py` chạy trên file dự đoán giả.
 - **PhoBERT multi-sentence window:** cửa sổ 3–5 câu ≤ 256 subword, stride 1 câu; biểu diễn câu = mean-pool token; câu nằm ở nhiều cửa sổ thì lấy trung bình; → BiLSTM → $p_j$ → `smoothing.py`.
 - **Định nghĩa metric (ghi trong docstring + báo cáo):**
@@ -282,7 +334,7 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
   - *Breakdown:* độ dài (<250, 250–450, >450 token), miền, generator × `doc_type`, vị trí ranh giới ($b/N$: <0.4, 0.4–0.6, >0.6).
 - Chạy đánh giá ST1–ST3.
 
-### 👤 TV6 — MLOps, Data QA & Web Demo
+### 👤 TV6 — MLOps, Data QA & Web Demo · issue #10
 - **Tuần 1–2 (QA dữ liệu, gỡ tải cho TV1):** `src/data/validate.py` (schema, bất biến nhãn câu, span khớp `full_text`, không trùng `source_article_id` giữa split, không có generator OOD trong Train/Val, MinHash giữa mọi cặp tập) và `src/data/probes.py` (5 probe 3.6). Chạy trên `sample_500`, `data-v1a`, rồi `data-v1` ⇒ quyết định G3 cùng TV1.
 - **Demo dựng sớm với model giả** theo interface C3, rồi thay model thật khi có checkpoint.
 - **Gradio `app/main.py`:** input + mẫu thử; chuẩn hóa ký tự như 3.2.3; **từ chối** nếu < 50 từ hoặc < 3 câu (giải thích lý do); điểm tổng + nhãn (Người / Lai / AI; "Lai" khi Doc = AI và $0<\hat b<N$); `HighlightedText` tô từng câu; "Ranh giới ước lượng: câu X"; **disclaimer luôn hiển thị**: *"Kết quả mang tính xác suất, chỉ để tham khảo sàng lọc, không dùng làm bằng chứng duy nhất để kết luận gian lận."*
@@ -310,12 +362,13 @@ DL_Project/
 │   ├── data/       preprocess.py · merge_generated.py · text_utils.py · validate.py · probes.py · dataset.py
 │   ├── models/     zeroshot.py · doc_classifier.py · boundary_seqxgpt.py · boundary_phobert.py · smoothing.py
 │   └── evaluation/ metrics.py · bootstrap.py · breakdown_plots.py
-├── scripts/        download_data.py · kaggle_vllm_generate.py · kaggle_generate_notebook.ipynb · extract_features.py · download_weights.py · entrypoint.sh
+├── scripts/        download_data.py · download_raw_datasets.py · kaggle_vllm_generate.py · kaggle_generate_notebook.ipynb · extract_features.py · download_weights.py · entrypoint.sh
 ├── app/            main.py · inference_pipeline.py
-├── Dockerfile · docker-compose.yml · requirements.txt · .env.example · README.md
-└── dataset_sources.txt
+├── docs/           PROJECT_PLAN.md (file này) · dataset_sources.txt
+├── preds/          [gitignored] file dự đoán C3
+└── Dockerfile · docker-compose.yml · requirements.txt · .env.example · README.md
 ```
-Gộp `dataset_download.py` và `scripts/download_data.py` (trùng chức năng) thành `scripts/download_data.py`.
+`scripts/download_data.py`: mọi thành viên tải `data-v1` đã xử lý từ HF. `scripts/download_raw_datasets.py`: chỉ TV1, tải 8 bộ thô về `datasets/` để chạy lại `preprocess.py`.
 
 ---
 
@@ -324,7 +377,7 @@ Gộp `dataset_download.py` và `scripts/download_data.py` (trùng chức năng)
 |---|---|---|
 | **1** | Hợp đồng giao diện + đo đạc | **Ngày 1–2 (cả nhóm):** xác nhận phạm vi với GVHD, tạo HF Org, chốt C1/C2/C3. **TV1:** G0 (ngày 2), `sample_debug` (ngày 3), mồi QC cho TV4 (ngày 4), sửa `preprocess.py`/`merge_generated.py`, sinh `sample_500` cùng TV4 (ngày 4–5). **TV2:** cache giả (ngày 3), PhoGPT pair 100 mẫu (NaN, thời gian, công thức) → G1, cache `sample_500`. **TV3:** PhoBERT Doc trên `sample_debug`. **TV4:** pin vLLM, sửa script sinh, QC 20 mẫu → G2, `smoothing.py`. **TV5:** `metrics.py` trên dự đoán giả, dựng ST1–ST2. **TV6:** `validate.py` + `probes.py`, chạy probe trên `sample_500`, khung Gradio với model giả + Dockerfile. |
 | **2** | `data-v1a` → `data-v1` + cache | **Ngày 1:** TV1 + TV5 giao `data-v1a` (~6,000 bài) + `prompts_to_generate.jsonl`; TV6 chạy **G3a**. **Ngày 1–3:** TV2 + TV6 trích đặc trưng `data-v1a` (2 tài khoản); TV1 sinh Qwen, TV4 sinh Llama song song. **Giữa tuần:** TV1 ghép; TV6 chạy **G3b**; đóng băng `data-v1`. **Cuối tuần:** TV2 + TV6 trích phần sinh; TV2 xuất kết quả zero-shot. **TV3:** PhoBERT Doc trên `data-v1`. **TV5:** PhoBERT Boundary trên `data-v1`. **TV4:** căn token–câu trên cache `sample_500`. |
-| **3** | Baseline | **TV2:** ngưỡng (Val, Val-Calib), bắt đầu QLoRA (P1). **TV3:** PhoBERT Doc xong (3 seed), bắt đầu Hybrid end-to-end. **TV4:** SeqXGPT. **TV5:** PhoBERT Boundary xong; đánh giá các model đã có file dự đoán. **TV6:** `inference_pipeline.py` Mode Fast (thay model giả bằng PhoBERT), `download_weights.py`. **TV1:** `breakdown_plots.py`, ST3 (P1) → `stress-v1b`; TV2/TV6 trích đặc trưng ST3. |
+| **3** | Baseline | **TV2:** ngưỡng (Val, Val-Calib), bắt đầu QLoRA (P1). **TV3:** PhoBERT Doc xong (3 seed), bắt đầu Hybrid end-to-end. **TV4:** SeqXGPT. **TV5:** PhoBERT Boundary xong; đánh giá các model đã có file dự đoán. **TV6:** `inference_pipeline.py` Mode Fast (thay model giả bằng PhoBERT), `download_weights.py`. **TV1:** `breakdown_plots.py`; TV2/TV6 trích đặc trưng ST3 (đã có trong `data-v1`). |
 | **4** | Hybrid + decoding + chốt demo | **TV3:** Hybrid + ablation. **TV4/TV5:** step-function decoding, trước/sau. **TV2:** QLoRA xong, bản Lite (P1). **TV1:** bài toán 3 lớp (P1), thống kê dữ liệu cho báo cáo. **TV6:** Mode Lite. **G4.** Checkpoint lên HF. |
 | **5** | Đánh giá toàn diện | **TV5 (chủ trì) + TV1 + TV2:** Core ID/OOD, Calib, ST1–ST3, breakdown, paired bootstrap, baseline tầm thường. **TV6:** tích hợp demo. Mọi người viết phần báo cáo của mình. |
 | **6** | Buffer | Phần trễ; test `docker compose up --build` trên máy CPU sạch; báo cáo, slide, video dự phòng. |
@@ -357,9 +410,9 @@ Mọi script nhận đường dẫn dữ liệu qua tham số ⇒ đổi `sample
 
 ---
 
-## Phụ lục A. Thay đổi so với plan trên repo (`Detailed_Project_Plan.md`) và lý do
+## Phụ lục A. Thay đổi so với plan v1 (`Detailed_Project_Plan.md`, đã gỡ; xem git commit `07adcf4`) và lý do
 
-| # | Mục | Plan trên repo | v3 | Lý do |
+| # | Mục | Plan v1 | v3 | Lý do |
 |---|---|---|---|---|
 | 1 | Prompt trong văn bản AI A1 | Không đề cập | Gate G0 kiểm tra và cắt prompt | Code đọc `*-generated_text` cho A1 nhưng `*_wo_prompt` cho VTP; nếu còn prompt, câu Người bị gán nhãn AI |
 | 2 | Mở đầu văn bản | Chỉ cắt câu cụt của mẫu AI | Cắt đầu đối xứng cho mọi văn bản Người từ A1/Wiki | AI luôn bắt đầu giữa bài, Người bắt đầu bằng câu mở bài ⇒ mô hình học "vị trí" thay vì "văn phong" |

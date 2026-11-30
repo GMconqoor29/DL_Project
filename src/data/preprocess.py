@@ -1,4 +1,4 @@
-"""Pipeline Tiền xử lý Phần 1 (chạy trên CPU Local) theo Detailed_Project_Plan_v3.md:
+"""Pipeline Tiền xử lý Phần 1 (chạy trên CPU Local) theo docs/PROJECT_PLAN.md:
 1. Làm sạch & cắt đầu đối xứng (Symmetric Leading Cut) cho cả Human và AI từ A1, B8 (Wiki), B9 (Books),
    chuẩn hóa dấu câu đồng nhất và áp dụng một hàm `length_ok()` chung (6-24 câu, 150-650 từ).
 2. Rút các lô bài gốc hoàn toàn rời nhau (SEED = 42, MinHash 5-gram Jaccard < 0.8):
