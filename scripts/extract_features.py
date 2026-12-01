@@ -27,7 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.features.cache import load_cache, make_entry, save_cache, text_sha1, validate_entry  # noqa: E402
-from src.features.extractor import PAIRS, PairExtractor  # noqa: E402
+from src.features.extractor import PAIRS, build_extractor  # noqa: E402
 from src.features.io_utils import DEFAULT_INPUTS, git_commit, load_jsonl, shard_of, split_name  # noqa: E402
 
 
@@ -124,6 +124,8 @@ def main() -> None:
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--placement", choices=["auto", "two-gpu", "shared", "single"], default="auto",
                     help="auto: 2 GPU >= 14GB -> two-gpu (Kaggle 2xT4); 2 GPU nhỏ/lệch -> shared; còn lại single")
+    ap.add_argument("--attn", choices=["sdpa", "eager"], default="sdpa",
+                    help="Attention của model transformers chuẩn (Qwen); lỗi kernel thì tự chuyển sang eager")
     ap.add_argument("--part-size", type=int, default=500)
     ap.add_argument("--limit", type=int, default=None, help="Chỉ lấy N bài đầu mỗi file (debug)")
     ap.add_argument("--reuse", type=Path, default=None,
@@ -174,12 +176,14 @@ def main() -> None:
         print("Không còn gì phải trích.")
         return
 
-    extractor = PairExtractor(pair, dtype=args.dtype, max_length=args.max_length, placement=args.placement)
-    meta = {**extractor.meta(), "contract": CONTRACT_VERSION, "shard": shard_tag, "commit": git_commit()}
+    # nạp + warmup (batch dài nhất) có dự phòng: OOM -> giảm batch; lỗi kernel -> eager; rồi đổi cách đặt model
+    extractor, batch_size = build_extractor(pair, dtype=args.dtype, max_length=args.max_length,
+                                            placement=args.placement, batch_size=args.batch_size, attn=args.attn)
+    meta = {**extractor.meta(), "batch_size": batch_size, "contract": CONTRACT_VERSION, "shard": shard_tag,
+            "commit": git_commit()}
     expected["prefix_id"] = extractor.prefix_id
-    print(f"[model] {pair.observer} @ {extractor.devices[0]} | {pair.performer} @ {extractor.devices[1]} | {args.dtype}", flush=True)
-    extractor.warmup(args.batch_size)
-    print("[warmup] batch dài nhất chạy được, không OOM", flush=True)
+    print(f"[model] {pair.observer} @ {extractor.devices[0]} | {pair.performer} @ {extractor.devices[1]} | "
+          f"{args.dtype} | batch {batch_size}", flush=True)
 
     for split, part_dir, todo, reused in plan:
         _, next_idx = done_ids_in_parts(part_dir, shard_tag, expected)
@@ -197,39 +201,54 @@ def main() -> None:
             next_idx += 1
             buffer = {}
 
+        def skip(r: Dict[str, Any], reason: str) -> None:
+            # không lưu bài hỏng; ghi lại (merge chấp nhận thiếu các bài này và ghi vào meta)
+            bad_log = skip_log_path(args.out_dir, pair.name, shard_tag)
+            bad_log.parent.mkdir(parents=True, exist_ok=True)
+            with bad_log.open("a", encoding="utf-8") as fh:
+                fh.write(f"{split}\t{r['sample_id']}\t{args.dtype}\t{reason}\n")
+            print(f"    [BỎ QUA] {r['sample_id']}: {reason} ở {args.dtype} -> {bad_log.name}", flush=True)
+
         # sắp theo độ dài để batch ít padding
         todo = sorted(todo, key=lambda r: len(r["full_text"]))
-        for b in range(0, len(todo), args.batch_size):
-            batch = todo[b : b + args.batch_size]
-            outs = extractor.extract_batch([r["full_text"] for r in batch])
-            for r, o in zip(batch, outs):
-                entry = make_entry(r["full_text"], o["feats"], o["offsets"], o["n_tokens_full"], o["truncated"])
-                errs = validate_entry(entry, r["full_text"])
-                reason = "nonfinite" if (o["nonfinite"] or any("NaN/Inf" in e for e in errs)) else (
-                    "zero_tokens" if any("L = 0" in e for e in errs) else None)
-                if reason:
-                    # không lưu bài hỏng; ghi lại (merge chấp nhận thiếu các bài này và ghi vào meta)
-                    bad_log = skip_log_path(args.out_dir, pair.name, shard_tag)
-                    bad_log.parent.mkdir(parents=True, exist_ok=True)
-                    with bad_log.open("a", encoding="utf-8") as fh:
-                        fh.write(f"{split}\t{r['sample_id']}\t{args.dtype}\t{reason}\n")
-                    print(f"    [BỎ QUA] {r['sample_id']}: {reason} ở {args.dtype} -> {bad_log.name}", flush=True)
-                    continue
-                if errs:
-                    raise RuntimeError(f"{r['sample_id']}: cache sai hợp đồng C2: {errs}")
-                buffer[r["sample_id"]] = entry
-            if len(buffer) >= args.part_size:
+        try:
+            for b in range(0, len(todo), batch_size):
+                batch = todo[b : b + batch_size]
+                # OOM -> tự chia nhỏ batch; bài đơn lẻ vẫn OOM -> None (bỏ qua, ghi log) thay vì dừng
+                outs = extractor.extract_batch_safe([r["full_text"] for r in batch])
+                for r, o in zip(batch, outs):
+                    if o is None:
+                        skip(r, "oom")
+                        continue
+                    entry = make_entry(r["full_text"], o["feats"], o["offsets"], o["n_tokens_full"], o["truncated"])
+                    errs = validate_entry(entry, r["full_text"])
+                    reason = "nonfinite" if (o["nonfinite"] or any("NaN/Inf" in e for e in errs)) else (
+                        "zero_tokens" if any("L = 0" in e for e in errs) else None)
+                    if reason:
+                        skip(r, reason)
+                        continue
+                    if errs:
+                        raise RuntimeError(f"{r['sample_id']}: cache sai hợp đồng C2: {errs}")
+                    buffer[r["sample_id"]] = entry
+                if len(buffer) >= args.part_size:
+                    flush()
+                done_n = min(b + batch_size, len(todo))
+                if done_n % (batch_size * 25) == 0 or done_n == len(todo):
+                    st = extractor.stats
+                    tps = st["tokens"] / max(st["seconds"], 1e-9)
+                    print(f"  {split}: {done_n}/{len(todo)} bài | {tps:,.0f} token/s | "
+                          f"{(time.time() - t_start) / 3600:.2f} giờ", flush=True)
+                if args.max_hours and (time.time() - t_start) / 3600 > args.max_hours:
+                    flush()
+                    print(f"Đạt --max-hours={args.max_hours}; dừng an toàn. Chạy lại cùng lệnh để làm tiếp.")
+                    sys.exit(75)
+        except BaseException:
+            # lỗi bất kỳ (CUDA, Ctrl-C, ...): ghi phần đã trích trước khi thoát để lần chạy sau làm tiếp từ đây
+            try:
                 flush()
-            done_n = min(b + args.batch_size, len(todo))
-            if done_n % (args.batch_size * 25) == 0 or done_n == len(todo):
-                st = extractor.stats
-                tps = st["tokens"] / max(st["seconds"], 1e-9)
-                print(f"  {split}: {done_n}/{len(todo)} bài | {tps:,.0f} token/s | "
-                      f"{(time.time() - t_start) / 3600:.2f} giờ", flush=True)
-            if args.max_hours and (time.time() - t_start) / 3600 > args.max_hours:
-                flush()
-                print(f"Đạt --max-hours={args.max_hours}; dừng an toàn. Chạy lại cùng lệnh để làm tiếp.")
-                sys.exit(75)
+            except Exception as exc:  # noqa: BLE001
+                print(f"    [ghi LỖI] không ghi được buffer khi thoát: {exc}", flush=True)
+            raise
         flush()
 
     st = extractor.stats
@@ -238,4 +257,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, ImportError) as exc:
+        # lỗi cấu hình (vocab lệch, sai phiên bản transformers, ...): thử lại cũng không hết
+        import traceback
+
+        traceback.print_exc()
+        print(f"Lỗi cấu hình ({type(exc).__name__}) — không thử lại.", flush=True)
+        sys.exit(2)

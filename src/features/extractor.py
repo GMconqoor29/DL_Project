@@ -4,6 +4,8 @@
 - `PairExtractor`: nạp 2 model (mỗi model 1 GPU nếu có 2 GPU), chạy theo batch, rút gọn logits thành
   đặc trưng ngay trên GPU rồi giải phóng (không bao giờ giữ logits đầy đủ).
 - `token_features_from_logits`: công thức dùng chung (cũng được G1 dùng để so fp16 với fp32).
+- `build_extractor`: nạp + warmup có phương án dự phòng (giảm batch khi OOM, attention eager, đổi cách đặt
+  model) để pipeline không dừng vì một cấu hình phần cứng không hợp.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from __future__ import annotations
 import gc
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import torch
 
@@ -126,7 +128,7 @@ def resolve_prefix_id(tokenizer: Any, prefix_token: Optional[str]) -> Optional[i
 
 def tokenize_text(tokenizer: Any, text: str, max_length: int, prefix_id: Optional[int]) -> Tokenized:
     if not getattr(tokenizer, "is_fast", False):
-        raise RuntimeError("Cần fast tokenizer để có offset_mapping (char_offsets của C2).")
+        raise ValueError("Cần fast tokenizer để có offset_mapping (char_offsets của C2).")
     enc = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True)
     ids: List[int] = list(enc["input_ids"])
     offsets: List[Tuple[int, int]] = [tuple(o) for o in enc["offset_mapping"]]
@@ -143,16 +145,53 @@ def tokenize_text(tokenizer: Any, text: str, max_length: int, prefix_id: Optiona
 # ----------------------------------------------------------------------------------------------------------
 # Nạp model & chạy
 # ----------------------------------------------------------------------------------------------------------
+_SDPA_CONFIGURED = False
+
+
+def configure_sdpa_for_mixed_gpus() -> bool:
+    """Tắt backend FlashAttention/cuDNN của SDPA khi có >= 2 GPU và ít nhất một GPU trước Ampere (sm < 8.0).
+
+    PyTorch chọn backend SDPA theo khả năng của GPU *hiện hành* (cuda:0), không theo GPU chứa tensor. Khi một
+    model bị chia layer sang GPU cũ (ví dụ cuda:0 = RTX 4070 Ada, cuda:1 = RTX 2070 Turing), lớp nằm trên
+    cuda:1 bị gửi tới kernel flash và lỗi "FlashAttention only supports Ampere GPUs or newer". Backend
+    mem-efficient / math vẫn chạy trên mọi GPU và cho cùng kết quả (khác biệt chỉ ở mức làm tròn fp16).
+    """
+    global _SDPA_CONFIGURED
+    if _SDPA_CONFIGURED or not torch.cuda.is_available() or torch.cuda.device_count() < 2:
+        return False
+    caps = [torch.cuda.get_device_capability(i) for i in range(torch.cuda.device_count())]
+    if all(c >= (8, 0) for c in caps):
+        return False
+    torch.backends.cuda.enable_flash_sdp(False)
+    if hasattr(torch.backends.cuda, "enable_cudnn_sdp"):
+        torch.backends.cuda.enable_cudnn_sdp(False)
+    _SDPA_CONFIGURED = True
+    print(f"[sdpa] GPU lẫn thế hệ {caps}: tắt backend flash/cuDNN, dùng mem-efficient/math", flush=True)
+    return True
+
+
+def free_cuda() -> None:
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 def load_causal_lm(name: str, dtype: torch.dtype, device: str, trust_remote_code: bool,
-                   device_map: Optional[Any] = None, max_memory: Optional[Dict[Any, str]] = None) -> Any:
+                   device_map: Optional[Any] = None, max_memory: Optional[Dict[Any, str]] = None,
+                   attn: str = "sdpa") -> Any:
+    """attn: "sdpa" (mặc định của transformers) hoặc "eager" (dự phòng, chạy được ở mọi nơi). Model
+    trust_remote_code (PhoGPT/MPT) dùng attn_config["attn_impl"]="torch" của riêng nó nên bỏ qua `attn`."""
     from transformers import AutoConfig, AutoModelForCausalLM
 
+    configure_sdpa_for_mixed_gpus()
     config = AutoConfig.from_pretrained(name, trust_remote_code=trust_remote_code)
     if hasattr(config, "init_device") and device_map is None:  # MPT / PhoGPT (theo README của PhoGPT)
         config.init_device = device
     if hasattr(config, "attn_config") and isinstance(config.attn_config, dict):
         config.attn_config["attn_impl"] = "torch"  # T4 không có flash-attn / triton phù hợp
     kwargs: Dict[str, Any] = dict(config=config, torch_dtype=dtype, trust_remote_code=trust_remote_code)
+    if not trust_remote_code:
+        kwargs["attn_implementation"] = attn
     kwargs["device_map"] = device_map if device_map is not None else {"": device}
     if max_memory is not None:
         kwargs["max_memory"] = max_memory
@@ -173,8 +212,8 @@ def gpu_free_gib() -> Dict[int, float]:
 
 
 def resolve_placement(placement: str) -> str:
-    """two-gpu: M1 -> cuda:0, M2 -> cuda:1 (Kaggle 2xT4).  shared: M1 trọn trên cuda:0, M2 chia layer
-    qua phần còn trống của các GPU (máy có 2 GPU lệch dung lượng, ví dụ 12GB + 8GB).  single: cả hai trên
+    """two-gpu: M1 -> cuda:0, M2 -> cuda:1 (Kaggle 2xT4).  shared: M1 trọn trên cuda:0, M2 lấp phần còn
+    trống của cuda:0 trước rồi mới tràn sang cuda:1 (máy có 2 GPU lệch dung lượng, ví dụ 12GB + 8GB).  single: cả hai trên
     một thiết bị (CPU hoặc 1 GPU đủ lớn)."""
     if placement != "auto":
         return placement
@@ -188,7 +227,7 @@ def check_same_tokenizer(tok1: Any, tok2: Any) -> None:
     v1, v2 = tok1.get_vocab(), tok2.get_vocab()
     if v1 != v2:
         diff = len(set(v1.items()) ^ set(v2.items()))
-        raise RuntimeError(f"Observer và performer có vocab khác nhau ({diff} mục lệch) — không dùng chung token được.")
+        raise ValueError(f"Observer và performer có vocab khác nhau ({diff} mục lệch) — không dùng chung token được.")
 
 
 @dataclass
@@ -198,6 +237,7 @@ class PairExtractor:
     max_length: int = 1024
     devices: Optional[Tuple[str, str]] = None
     placement: str = "auto"
+    attn: str = "sdpa"
     reserve_gib: Tuple[float, float] = (1.5, 0.8)  # chừa cho activation/logits trên cuda:0, cuda:1 (shared)
     stats: Dict[str, float] = field(default_factory=lambda: {"tokens": 0, "seconds": 0.0, "docs": 0, "nonfinite_docs": 0})
 
@@ -219,18 +259,24 @@ class PairExtractor:
             dev = "cuda:0" if torch.cuda.is_available() else "cpu"
             self.devices = (dev, dev)
         if self.placement in ("two-gpu", "single"):
-            self.m1 = load_causal_lm(self.pair.observer, dt, self.devices[0], tc)
-            self.m2 = load_causal_lm(self.pair.performer, dt, self.devices[1], tc)
+            if self.placement == "two-gpu" and (not torch.cuda.is_available() or torch.cuda.device_count() < 2):
+                raise ValueError("placement two-gpu cần >= 2 GPU")
+            self.m1 = load_causal_lm(self.pair.observer, dt, self.devices[0], tc, attn=self.attn)
+            self.m2 = load_causal_lm(self.pair.performer, dt, self.devices[1], tc, attn=self.attn)
         elif self.placement == "shared":
+            if not torch.cuda.is_available():
+                raise ValueError("placement shared cần GPU")
             self.devices = ("cuda:0", "auto")
-            self.m1 = load_causal_lm(self.pair.observer, dt, "cuda:0", tc)
+            self.m1 = load_causal_lm(self.pair.observer, dt, "cuda:0", tc, attn=self.attn)
             gc.collect()
             torch.cuda.empty_cache()
             free = gpu_free_gib()
             max_memory: Dict[Any, str] = {
                 i: f"{max(g - (self.reserve_gib[0] if i == 0 else self.reserve_gib[1]), 0):.2f}GiB" for i, g in free.items()}
             max_memory["cpu"] = "24GiB"  # chỉ dùng khi GPU không đủ (chậm hơn, có cảnh báo)
-            self.m2 = load_causal_lm(self.pair.performer, dt, "cuda:0", tc, device_map="auto", max_memory=max_memory)
+            # "sequential": lấp cuda:0 trước — model nhỏ nằm trọn một GPU, không bị chia đều qua 2 GPU như "auto"
+            self.m2 = load_causal_lm(self.pair.performer, dt, "cuda:0", tc, device_map="sequential",
+                                     max_memory=max_memory, attn=self.attn)
             placed = sorted(set(map(str, getattr(self.m2, "hf_device_map", {}).values())))
             print(f"[shared] M2 device_map: {placed} (max_memory={max_memory})", flush=True)
             if any(p in ("cpu", "disk") for p in placed):
@@ -250,8 +296,10 @@ class PairExtractor:
             "prefix_token": self.pair.prefix_token,
             "prefix_id": self.prefix_id,
             "placement": self.placement,
-            "torch": torch.__version__,
-            "transformers": transformers.__version__,
+            "attn": self.attn,
+            # str(): torch.__version__ là TorchVersion, torch.load(weights_only=True) không đọc lại được
+            "torch": str(torch.__version__),
+            "transformers": str(transformers.__version__),
         }
 
     def warmup(self, batch_size: int) -> None:
@@ -261,10 +309,10 @@ class PairExtractor:
         self.stats.update({"tokens": 0, "seconds": 0.0, "docs": 0, "nonfinite_docs": 0})
 
     def close(self) -> None:
-        del self.m1, self.m2
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        for name in ("m1", "m2"):
+            if hasattr(self, name):
+                delattr(self, name)
+        free_cuda()
 
     @torch.no_grad()
     def _logits(self, model: Any, ids: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
@@ -299,3 +347,96 @@ class PairExtractor:
         self.stats["docs"] += len(texts)
         self.stats["seconds"] += time.time() - t0
         return results
+
+    def extract_batch_safe(self, texts: Sequence[str]) -> List[Optional[Dict[str, Any]]]:
+        """Như `extract_batch` nhưng khi CUDA OOM thì chia đôi batch và thử lại; một bài đơn lẻ vẫn OOM (sau khi
+        dọn bộ nhớ và thử lại 1 lần) thì trả về None ở vị trí đó thay vì làm dừng cả lượt trích."""
+        try:
+            return self.extract_batch(texts)
+        except torch.cuda.OutOfMemoryError:
+            pass  # dọn bộ nhớ ngoài khối except (traceback trong khối except còn giữ tensor)
+        free_cuda()
+        if len(texts) > 1:
+            mid = len(texts) // 2
+            print(f"    [OOM] batch {len(texts)} -> chia đôi", flush=True)
+            return self.extract_batch_safe(texts[:mid]) + self.extract_batch_safe(texts[mid:])
+        try:
+            return self.extract_batch(texts)
+        except torch.cuda.OutOfMemoryError:
+            pass
+        free_cuda()
+        return [None]
+
+
+# ----------------------------------------------------------------------------------------------------------
+# Nạp có phương án dự phòng
+# ----------------------------------------------------------------------------------------------------------
+def placement_order(placement: str) -> List[str]:
+    """Cách đặt model sẽ thử, theo thứ tự: cách được chọn trước, rồi các cách còn lại phù hợp với phần cứng."""
+    first = resolve_placement(placement)
+    if not torch.cuda.is_available():
+        return ["single"]
+    if torch.cuda.device_count() < 2:
+        return [first] if first == "single" else [first, "single"]
+    return [first] + [p for p in ("shared", "two-gpu", "single") if p != first]
+
+
+def is_recoverable(exc: BaseException) -> bool:
+    """Lỗi có thể hết khi đổi cấu hình (OOM, lỗi kernel/CUDA, backend attention). ValueError / ImportError /
+    OSError (thiếu file, sai phiên bản thư viện, vocab lệch) là lỗi cấu hình: đổi phần cứng cũng không hết."""
+    return isinstance(exc, RuntimeError) and not isinstance(exc, NotImplementedError)
+
+
+def build_extractor(pair: PairConfig, *, dtype: str = "float16", max_length: int = 1024, placement: str = "auto",
+                    batch_size: int = 4, attn: str = "sdpa", max_attempts: int = 8,
+                    log: Callable[[str], None] = lambda m: print(m, flush=True)) -> Tuple[PairExtractor, int]:
+    """Nạp cặp model và chạy warmup (batch dài nhất). Lỗi thì đổi cấu hình rồi thử lại, theo thứ tự:
+      - CUDA OOM khi warmup     -> chia đôi batch (không nạp lại model), tới batch 1;
+      - OOM ở batch 1/khi nạp   -> cách đặt model tiếp theo (`placement_order`);
+      - lỗi kernel/CUDA khác    -> attention "eager" (nạp lại); vẫn lỗi -> cách đặt tiếp theo.
+    Trả về (extractor, batch_size dùng được). Hết phương án thì raise RuntimeError kèm lỗi cuối cùng.
+    """
+    order = placement_order(placement)
+    pi, cur_attn = 0, attn
+    errors: List[str] = []  # chỉ giữ chuỗi: giữ exception (traceback -> frame -> model) sẽ không giải phóng VRAM
+    for attempt in range(1, max_attempts + 1):
+        pl, bs = order[pi], batch_size
+        log(f"[nạp] lần {attempt}: placement={pl} attn={cur_attn} batch={bs}")
+        ex: Optional[PairExtractor] = None
+        failed, was_oom, msg = False, False, ""
+        try:
+            ex = PairExtractor(pair, dtype=dtype, max_length=max_length, placement=pl, attn=cur_attn)
+            while True:
+                oom = False
+                try:
+                    ex.warmup(bs)
+                    log(f"[nạp] OK: placement={ex.placement} attn={cur_attn} batch={bs}")
+                    return ex, bs
+                except torch.cuda.OutOfMemoryError:
+                    if bs == 1:
+                        raise
+                    oom = True
+                if oom:  # ngoài khối except để traceback không giữ tensor khi dọn
+                    free_cuda()
+                    log(f"[nạp] OOM khi warmup ở batch {bs} -> thử batch {bs // 2}")
+                    bs //= 2
+        except Exception as exc:  # noqa: BLE001 — phân loại ngay dưới
+            if not is_recoverable(exc):
+                raise
+            failed, was_oom = True, isinstance(exc, torch.cuda.OutOfMemoryError)
+            msg = f"{type(exc).__name__}: {str(exc).splitlines()[0][:200] if str(exc) else ''}"
+        assert failed
+        errors.append(f"placement={pl} attn={cur_attn}: {msg}")
+        log(f"[nạp] lỗi {msg}")
+        if ex is not None:
+            ex.close()
+        del ex
+        free_cuda()
+        # model remote code (PhoGPT) không dùng `attn` -> đổi sang eager là vô ích, chuyển cách đặt luôn
+        if was_oom or cur_attn == "eager" or pair.trust_remote_code:
+            pi, cur_attn = pi + 1, attn
+        else:
+            cur_attn = "eager"
+        if pi >= len(order):
+            break
+    raise RuntimeError(f"Hết phương án nạp model cho cặp {pair.name}:\n  " + "\n  ".join(errors))

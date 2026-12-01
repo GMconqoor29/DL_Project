@@ -31,7 +31,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.features.cache import make_entry  # noqa: E402
-from src.features.extractor import (PAIRS, PairExtractor, load_causal_lm, token_features_from_logits,  # noqa: E402
+from src.features.extractor import (PAIRS, build_extractor, load_causal_lm, token_features_from_logits,  # noqa: E402
                                     tokenize_text)
 from src.features.io_utils import DEFAULT_INPUTS, git_commit, load_jsonl  # noqa: E402
 from src.models.thresholds import auroc  # noqa: E402
@@ -89,6 +89,7 @@ def main() -> None:
     ap.add_argument("--max-length", type=int, default=1024)
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--placement", default="auto")
+    ap.add_argument("--attn", choices=["sdpa", "eager"], default="sdpa")
     ap.add_argument("--skip-fp32", action="store_true")
     ap.add_argument("--budget-hours", type=float, default=10.0)
     ap.add_argument("--out", type=Path, default=PROJECT_ROOT / "runs/g1")
@@ -105,18 +106,30 @@ def main() -> None:
     rows = debug_rows + [r for r in auroc_rows if r["sample_id"] not in {d["sample_id"] for d in debug_rows}]
 
     # 1-3. Lượt fp16
-    ex = PairExtractor(PAIRS[args.pair], dtype=args.dtype, max_length=args.max_length, placement=args.placement)
-    report["meta"] = ex.meta()
+    # nạp + warmup có dự phòng (giảm batch / eager / đổi cách đặt) như extract_features.py
+    ex, batch_size = build_extractor(PAIRS[args.pair], dtype=args.dtype, max_length=args.max_length,
+                                     placement=args.placement, batch_size=args.batch_size, attn=args.attn)
+    report["meta"] = {**ex.meta(), "batch_size": batch_size}
     direct: Dict[str, Dict[str, torch.Tensor]] = {}
     cached: Dict[str, Dict[str, Any]] = {}
     nonfinite = 0
-    for b in range(0, len(rows), args.batch_size):
-        batch = rows[b : b + args.batch_size]
-        for r, o in zip(batch, ex.extract_batch([r["full_text"] for r in batch])):
+    oom_docs = []
+    for b in range(0, len(rows), batch_size):
+        batch = rows[b : b + batch_size]
+        for r, o in zip(batch, ex.extract_batch_safe([r["full_text"] for r in batch])):
+            if o is None:  # bài đơn lẻ vẫn OOM: loại khỏi G1, ghi vào báo cáo
+                oom_docs.append(r["sample_id"])
+                continue
             direct[r["sample_id"]] = o["feats"]
             cached[r["sample_id"]] = make_entry(r["full_text"], o["feats"], o["offsets"], o["n_tokens_full"], o["truncated"])
             nonfinite += int(o["nonfinite"] > 0)
-        print(f"  fp16: {min(b + args.batch_size, len(rows))}/{len(rows)}", flush=True)
+        print(f"  fp16: {min(b + batch_size, len(rows))}/{len(rows)}", flush=True)
+    if oom_docs:
+        print(f"[CẢNH BÁO] {len(oom_docs)} bài OOM bị loại khỏi G1: {oom_docs}", flush=True)
+        report["oom_docs"] = oom_docs
+        rows = [r for r in rows if r["sample_id"] in cached]
+        debug_rows = [r for r in debug_rows if r["sample_id"] in cached]
+        auroc_rows = [r for r in auroc_rows if r["sample_id"] in cached]
     tps = ex.stats["tokens"] / max(ex.stats["seconds"], 1e-9)
     report["tokens_per_second"] = tps
     report["checks"]["no_nonfinite_fp16"] = {"pass": nonfinite == 0, "docs_with_nan_inf": nonfinite, "n_docs": len(rows)}
@@ -198,6 +211,7 @@ def main() -> None:
         except Exception as exc:  # OOM... -> ghi nhận là FAIL của riêng bước này, giữ phần còn lại của báo cáo
             report["checks"]["fp16_cache_vs_fp32_lt_1e-2"] = {"pass": False, "error": repr(exc)}
 
+    report["complete"] = True  # run_tv2_pipeline.sh chỉ dùng lại báo cáo có cờ này (lượt G1 chạy hết)
     write_report()
     print(json.dumps(report, indent=2, ensure_ascii=False))
     print("\nG1:", "PASS" if report["G1_pass"] else "FAIL", "->", args.out / "g1_report.json")
