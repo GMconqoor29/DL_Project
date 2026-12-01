@@ -114,6 +114,8 @@ def save_cache(path: Path, samples: Mapping[str, Mapping[str, Any]], meta: Mappi
     payload = {"meta": {"contract": CONTRACT_VERSION, **dict(meta)}, "samples": dict(samples)}
     tmp = path.with_suffix(path.suffix + ".tmp")
     torch.save(payload, tmp)
+    # đọc thử đúng cách người dùng sẽ đọc (weights_only=True): kiểu dữ liệu lạ trong meta lộ ra ngay lúc ghi
+    torch.load(tmp, map_location="cpu", weights_only=True)
     tmp.replace(path)  # ghi nguyên tử: không để lại file hỏng nếu session bị ngắt
 
 
