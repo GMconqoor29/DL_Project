@@ -19,6 +19,7 @@ data/calib/
 data/stress_test/
 data/features_cache/
 preds/
+data/qc/
 !data/sample_debug.jsonl
 
 # Trọng số mô hình

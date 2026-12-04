@@ -79,7 +79,34 @@ Huấn luyện Logistic Regression trên `train.jsonl`, đánh giá `AUROC` trê
 
 ---
 
-## 4. Định dạng Dữ liệu (JSONL Schema v3 — Hợp đồng C1)
+## 4. Kết quả Chấm tay QC Chất lượng Văn bản Sinh (Gate G2 — 40 mẫu mù)
+
+Đánh giá mù (*blind evaluation*, ẩn tên mô hình) trên **40 mẫu phân tầng** (`20 Qwen/Qwen2.5-7B` từ Train/Val + `20 meta-llama/Llama-3.1-8B` từ Test-OOD; mỗi mô hình gồm `15 mixed_human_ai + 5 ai`, chia theo `14 News + 4 Wiki + 2 Books`) bởi **2 người chấm độc lập**, sau đó đối soát thống nhất rubric (`scripts/qc_human_eval.py summarize`).
+
+### 4.1. Tỷ lệ đạt theo Generator (Trung bình 2 người chấm)
+
+| Generator | Số mẫu | Tự nhiên | Đúng tiếng Việt | Không lặp | Không lạc đề | Đạt cả 4 (Strict Pass) | Tỷ lệ lỗi |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Qwen/Qwen2.5-7B` (ID) | 20 | 62.5% | 85.0% | 90.0% | 85.0% | **35.0%** (7/20) | 65.0% |
+| `meta-llama/Llama-3.1-8B` (OOD) | 20 | 50.0% | 85.0% | 87.5% | 72.5% | **35.0%** (7/20) | 65.0% |
+
+### 4.2. Độ đồng thuận giữa 2 người chấm (sau đối soát)
+
+| Tiêu chí | Đồng thuận (%) | Cohen's $\kappa$ | Gwet's AC1 |
+| :--- | :---: | :---: | :---: |
+| **1. Tự nhiên** (`pass_natural`) | 97.5% | 0.9492 | 0.9508 |
+| **2. Đúng tiếng Việt** (`pass_vietnamese`) | 100.0% | 1.0000 | 1.0000 |
+| **3. Không lặp** (`pass_no_repeat`) | 82.5% | 0.1860\* | 0.7813 |
+| **4. Không lạc đề** (`pass_on_topic`) | 77.5% | 0.3750\* | 0.6618 |
+| **Đạt cả 4 tiêu chí** (`all_pass`) | **92.5%** | **0.8421** | **0.8572** |
+
+*\*Cohen's $\kappa$ bị kéo thấp do nghịch lý mất cân bằng lớp (tỷ lệ Đạt > 80%); Gwet's AC1 (0.66–0.78) phản ánh đúng mức đồng thuận tốt.*
+
+* **Nhận xét:** Hai generator ID và OOD cân bằng về chất lượng ngôn ngữ (`85.0%` đúng tiếng Việt, `87.5–90.0%` không lặp, cùng đạt `35.0%` Strict Pass). Lỗi chủ yếu nằm ở tiêu chí *Tự nhiên* (mâu thuẫn logic cục bộ hoặc bịa số liệu/chú thích ảnh đặc trưng của base LLM 7B–8B khi viết dài tiếng Việt).
+
+---
+
+## 5. Định dạng Dữ liệu (JSONL Schema v3 — Hợp đồng C1)
 
 ```json
 {
