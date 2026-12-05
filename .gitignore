@@ -29,3 +29,10 @@ checkpoints/
 *.pth
 *.bin
 *.safetensors
+
+# TV2: cache đặc trưng thật (trên HF), kết quả chạy
+features_cache/
+runs/
+# cache GIẢ cho sample_debug (nhỏ, commit để TV3/TV4 dùng ngay)
+!data/fake_cache/
+!data/fake_cache/**

@@ -194,7 +194,7 @@ Chỉ đánh giá Doc-level. Văn bản Người cũng được cắt đầu và
 **Nhãn Doc:** nhị phân *human (0) vs ai + mixed (1)*; báo cáo thêm theo từng `doc_type`.
 
 ### 3.9. Hợp đồng C2 — Cache đặc trưng (TV2 chốt)
-Một file `.pt` mỗi split (`features_cache/<pair>/<split>.pt`, `<pair>` ∈ {`phogpt4b`, `qwen05b`}), là `dict` khóa theo `sample_id`; mỗi bài gồm ($L$ = số token, không padding):
+Một file `.pt` mỗi split (`features_cache/<pair>/<split>.pt`, `<pair>` ∈ {`phogpt4b`, `qwen05b`}; `<split>` = tên file jsonl: `train`, `val_calib`, `test_vtp_domain`…), nội dung `{"meta": {...}, "samples": {sample_id: entry}}`. Đọc bằng `src.features.cache.load_cache()`. Mỗi `entry` ($L$ = số token được chấm, không padding):
 
 | Trường | Kiểu | Shape | Ý nghĩa |
 |---|---|---|---|
@@ -206,7 +206,14 @@ Một file `.pt` mỗi split (`features_cache/<pair>/<split>.pt`, `<pair>` ∈ {
 | `rank_M2` | int32 | $(L,)$ | Hạng của token thật theo $M_2$ (1 = cao nhất) |
 | `char_offsets` | int32 | $(L, 2)$ | `[start, end)` của token trên `full_text` (căn token → câu) |
 
-Đặc tả chi tiết (token đầu, cắt ở 1,024 token, metadata model) do TV2 ghi trong docstring của `scripts/extract_features.py` cùng **cache giả** cho `data/sample_debug.jsonl`.
+| `n_tokens_full` | `int` | — | Số token của cả văn bản trước khi cắt |
+| `truncated` | `bool` | — | Văn bản dài hơn 1,024 token và bị cắt đuôi |
+
+- **Token đầu:** một token mở đầu (`<s>` với PhoGPT, `<|endoftext|>` với Qwen) được thêm trước văn bản và không nằm trong cache ⇒ mọi token của văn bản đều được chấm, kể cả token đầu.
+- **Token → câu:** `src.features.cache.token_sentence_index(char_offsets, sentence_char_spans)` (token vắt qua 2 câu thuộc câu chứa ký tự đầu tiên của token; token bắt đầu bằng khoảng trắng thuộc câu ngay sau).
+- **`meta`:** tên model, dtype, `max_length`, token mở đầu, phiên bản thư viện, commit.
+- **Cache giả** cho `data/sample_debug.jsonl` (cùng định dạng, giá trị ngẫu nhiên): `data/fake_cache/fake/sample_debug.pt`, sinh lại bằng `scripts/make_fake_cache.py`.
+- Đặc tả đầy đủ: docstring của `src/features/cache.py`.
 
 ### 3.10. Hợp đồng C3 — File dự đoán (TV5 chốt)
 Mỗi model xuất `preds/<model>_<split>.jsonl`, mỗi dòng một bài:
