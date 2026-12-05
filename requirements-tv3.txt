@@ -1,0 +1,11 @@
+# Phần TV3 (Supervised Document-level PhoBERT Sliding-Window & Hybrid End-to-End)
+# Cài thêm sau requirements.txt:
+#   uv pip install -r requirements.txt -r requirements-tv3.txt
+# Pin transformers==4.47.1 để đồng bộ với TV2 (PhoGPT-4B MPT compatibility).
+torch>=2.6
+transformers==4.47.1
+pyvi>=0.1.1
+scikit-learn>=1.5
+lightgbm>=4.5
+numpy>=1.26
+pytest>=8.0
