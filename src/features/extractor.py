@@ -4,6 +4,8 @@
 - `PairExtractor`: nạp 2 model (mỗi model 1 GPU nếu có 2 GPU), chạy theo batch, rút gọn logits thành
   đặc trưng ngay trên GPU rồi giải phóng (không bao giờ giữ logits đầy đủ).
 - `token_features_from_logits`: công thức dùng chung (cũng được G1 dùng để so fp16 với fp32).
+- `extract_sequential`: nạp từng model một (float32), dùng cho tham chiếu fp32 của G1 và trích lại bài bị
+  NaN/Inf ở fp16.
 - `build_extractor`: nạp + warmup có phương án dự phòng (giảm batch khi OOM, attention eager, đổi cách đặt
   model) để pipeline không dừng vì một cấu hình phần cứng không hợp.
 """
@@ -230,6 +232,17 @@ def check_same_tokenizer(tok1: Any, tok2: Any) -> None:
         raise ValueError(f"Observer và performer có vocab khác nhau ({diff} mục lệch) — không dùng chung token được.")
 
 
+def load_pair_tokenizer(pair: PairConfig) -> Tuple[Any, Optional[int]]:
+    """Tokenizer chung của cặp (kiểm tra M1/M2 cùng vocab) và id token mở đầu."""
+    from transformers import AutoTokenizer
+
+    tc = pair.trust_remote_code
+    tok = AutoTokenizer.from_pretrained(pair.observer, trust_remote_code=tc, use_fast=True)
+    tok2 = AutoTokenizer.from_pretrained(pair.performer, trust_remote_code=tc, use_fast=True)
+    check_same_tokenizer(tok, tok2)
+    return tok, resolve_prefix_id(tok, pair.prefix_token)
+
+
 @dataclass
 class PairExtractor:
     pair: PairConfig
@@ -242,14 +255,9 @@ class PairExtractor:
     stats: Dict[str, float] = field(default_factory=lambda: {"tokens": 0, "seconds": 0.0, "docs": 0, "nonfinite_docs": 0})
 
     def __post_init__(self) -> None:
-        from transformers import AutoTokenizer
-
         self.devices = self.devices or pick_devices()
         tc = self.pair.trust_remote_code
-        self.tokenizer = AutoTokenizer.from_pretrained(self.pair.observer, trust_remote_code=tc, use_fast=True)
-        tok2 = AutoTokenizer.from_pretrained(self.pair.performer, trust_remote_code=tc, use_fast=True)
-        check_same_tokenizer(self.tokenizer, tok2)
-        self.prefix_id = resolve_prefix_id(self.tokenizer, self.pair.prefix_token)
+        self.tokenizer, self.prefix_id = load_pair_tokenizer(self.pair)
         self.pad_id = self.tokenizer.pad_token_id
         if self.pad_id is None:
             self.pad_id = self.tokenizer.eos_token_id if self.tokenizer.eos_token_id is not None else 0
@@ -336,8 +344,7 @@ class PairExtractor:
         for i, t in enumerate(toks):
             n = len(t.input_ids)
             l1, l2 = logits1[i, : n - 1], logits2[i, : n - 1]
-            # NaN hoặc +inf là tràn số; -inf là logit bị mask (hợp lệ)
-            nonfinite = sum(int((torch.isnan(x) | torch.isposinf(x)).any()) for x in (l1, l2))
+            nonfinite = sum(int(_nonfinite(x)) for x in (l1, l2))
             feats = token_features_from_logits(l1, l2, ids[i, 1:n])
             results.append({"feats": feats, "offsets": t.target_offsets, "n_tokens_full": t.n_tokens_full,
                             "truncated": t.truncated, "nonfinite": nonfinite})
@@ -366,6 +373,74 @@ class PairExtractor:
             pass
         free_cuda()
         return [None]
+
+
+def _nonfinite(x: torch.Tensor) -> bool:
+    """NaN hoặc +inf là tràn số; -inf là logit bị mask (hợp lệ)."""
+    return bool((torch.isnan(x) | torch.isposinf(x)).any())
+
+
+@torch.no_grad()
+def extract_sequential(pair: PairConfig, texts: Sequence[str], tokenizer: Any, prefix_id: Optional[int],
+                       max_length: int, dtype: torch.dtype = torch.float32,
+                       loader: Optional[Callable[[str], Any]] = None) -> List[Optional[Dict[str, Any]]]:
+    """Trích từng bài, nạp LẦN LƯỢT M1 rồi M2 (mỗi lúc chỉ một model trong bộ nhớ, device_map="auto" qua mọi
+    GPU rồi tràn sang CPU). Chậm nhưng chạy được ở float32 cho model 4B trên GPU nhỏ — dùng cho tham chiếu fp32
+    của G1 và để trích lại ở fp32 các bài bị NaN/Inf (hoặc OOM) ở fp16. Kết quả cùng dạng `extract_batch`.
+
+    Lưu ý PhoGPT (MPT): khi bị chia qua nhiều GPU, code của model tự chuyển hidden state cuối về device của
+    `wte` trước khi nhân với embedding dùng chung (modeling_mpt.py: `out.to(self.transformer.wte.weight.device)`).
+    Lỗi khi chạy một bài (OOM, lỗi kernel, token ngoài vocab, ...) không làm dừng cả lượt: vị trí đó trả về None
+    (lỗi khi NẠP model vẫn raise). None nghĩa là "chưa có kết quả" (có thể chỉ là lỗi tạm thời), không phải "hỏng". Giữ logits fp32 của M1 cho mọi bài trong RAM => gọi theo từng khúc nhỏ.
+    `loader(name) -> model` chỉ để test thay model thật.
+    """
+    if loader is None:
+        def loader(name: str) -> Any:
+            return load_causal_lm(name, dtype, "cpu", pair.trust_remote_code, device_map="auto")
+    toks = [tokenize_text(tokenizer, t, max_length, prefix_id) for t in texts]
+    def run(model: Any, ids: torch.Tensor) -> torch.Tensor:
+        return model(input_ids=ids.to(model.get_input_embeddings().weight.device), use_cache=False).logits[0, :-1]
+
+    logits1: List[Optional[Tuple[torch.Tensor, bool]]] = []
+    m1 = loader(pair.observer)
+    for i, t in enumerate(toks):
+        failed = False
+        try:
+            lg = run(m1, torch.tensor([t.input_ids]))
+            logits1.append((lg.float().cpu(), _nonfinite(lg)))
+            del lg
+        except Exception as exc:  # noqa: BLE001 — một bài lỗi không làm mất các bài khác
+            print(f"    [tuần tự] bài {i} lỗi ở M1: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+            logits1.append(None)
+            failed = True
+        if failed:  # dọn ngoài khối except (traceback trong except còn giữ activation)
+            free_cuda()
+    del m1
+    free_cuda()
+    m2 = loader(pair.performer)
+    out: List[Optional[Dict[str, Any]]] = []
+    for i, (t, r1) in enumerate(zip(toks, logits1)):
+        if r1 is None:
+            out.append(None)
+            continue
+        failed = False
+        try:
+            ids = torch.tensor([t.input_ids])
+            l2 = run(m2, ids)
+            feats = token_features_from_logits(r1[0], l2, ids[0, 1:])
+            out.append({"feats": feats, "offsets": t.target_offsets, "n_tokens_full": t.n_tokens_full,
+                        "truncated": t.truncated, "nonfinite": int(r1[1]) + int(_nonfinite(l2))})
+            del l2
+        except Exception as exc:  # noqa: BLE001
+            print(f"    [tuần tự] bài {i} lỗi ở M2: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+            out.append(None)
+            failed = True
+        if failed:
+            free_cuda()
+        logits1[i] = None  # giải phóng RAM dần
+    del m2
+    free_cuda()
+    return out
 
 
 # ----------------------------------------------------------------------------------------------------------

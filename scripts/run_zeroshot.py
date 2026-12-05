@@ -7,6 +7,8 @@
     python scripts/run_zeroshot.py --cache-dir features_cache/phogpt4b --calibrate
 
 File C3: {"sample_id", "doc_score", "sent_probs": null, "b_hat": null}; doc_score càng cao càng giống AI.
+Trước khi ghi, mỗi split được đối chiếu với `<split>.jsonl` gốc: thiếu bài / lệch sha1 / thừa bài thì dừng
+(file C3 phải có đủ mọi `sample_id`), trừ khi dùng `--allow-missing`.
 Script không tính metric nào trên test / test_calib / stress (việc của TV5, Tuần 5).
 """
 
@@ -23,17 +25,29 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.features.cache import load_cache  # noqa: E402
+from src.features.cache import load_cache, text_sha1  # noqa: E402
 from src.features.io_utils import git_commit, load_jsonl, write_jsonl  # noqa: E402
 from src.models.thresholds import (auroc, closest_threshold, fpr_threshold, threshold_metrics,  # noqa: E402
                                    youden_threshold)
 from src.models.zeroshot import DETECTORS  # noqa: E402
 
 
-def score_split(cache_file: Path) -> Dict[str, Dict[str, float]]:
+def score_samples(samples: Dict[str, Dict]) -> Dict[str, Dict[str, float]]:
     """sample_id -> {detector: score}"""
-    samples = load_cache(cache_file)["samples"]
     return {sid: {name: fn(e) for name, fn in DETECTORS.items()} for sid, e in samples.items()}
+
+
+def coverage_problems(samples: Dict[str, Dict], rows: List[Dict]) -> List[str]:
+    """So cache của một split với file jsonl gốc: thiếu bài, lệch sha1 văn bản, bài thừa."""
+    want = {r["sample_id"]: text_sha1(r["full_text"]) for r in rows}
+    missing = [s for s in want if s not in samples]
+    stale = [s for s in want if s in samples and samples[s]["text_sha1"] != want[s]]
+    extra = [s for s in samples if s not in want]
+    out = []
+    for name, ids in (("thiếu", missing), ("lệch sha1", stale), ("thừa", extra)):
+        if ids:
+            out.append(f"{name} {len(ids)}: {ids[:10]}{' ...' if len(ids) > 10 else ''}")
+    return out
 
 
 def labels_of(path: Path) -> Dict[str, int]:
@@ -51,6 +65,8 @@ def main() -> None:
     ap.add_argument("--calib-split", default="val_calib")
     ap.add_argument("--target-fpr", type=float, default=0.01)
     ap.add_argument("--force", action="store_true", help="Ghi đè file ngưỡng đã đóng băng")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="Vẫn ghi file C3 khi cache thiếu/lệch so với jsonl gốc (chỉ để thử; file C3 sẽ thiếu dòng)")
     args = ap.parse_args()
     pair = args.pair or args.cache_dir.name
 
@@ -58,10 +74,19 @@ def main() -> None:
     if not cache_files:
         sys.exit(f"Không có file cache trong {args.cache_dir}")
     all_scores: Dict[str, Dict[str, Dict[str, float]]] = {}
-    for f in cache_files:
-        split = f.stem
-        scores = score_split(f)
-        all_scores[split] = scores
+    bad = False
+    for f in cache_files:  # kiểm tra đủ bài cho MỌI split trước khi ghi bất kỳ file C3 nào
+        samples = load_cache(f)["samples"]
+        problems = coverage_problems(samples, load_jsonl(_find_jsonl(args.data_dir, f.stem)))
+        if problems:
+            print(f"[{f.stem}] cache không khớp {f.stem}.jsonl: {' | '.join(problems)}", flush=True)
+            bad = True
+        all_scores[f.stem] = score_samples(samples)
+        del samples
+    if bad and not args.allow_missing:
+        sys.exit("Cache thiếu/lệch bài -> file C3 sẽ thiếu dòng. Trích lại (extract_features.py) rồi "
+                 "merge_cache.py; hoặc --allow-missing nếu chỉ chạy thử.")
+    for split, scores in all_scores.items():
         for det in DETECTORS:
             rows = [{"sample_id": sid, "doc_score": s[det], "sent_probs": None, "b_hat": None}
                     for sid, s in sorted(scores.items())]

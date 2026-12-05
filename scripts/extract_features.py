@@ -5,6 +5,11 @@ Ghi theo đợt (`--part-size`, mặc định 500 bài) vào
 và chạy tiếp được nếu session bị ngắt: bài đã có trong part (cùng sha1 văn bản) được bỏ qua. Sau khi mọi
 shard xong, gộp bằng `scripts/merge_cache.py` thành 1 file/split.
 
+Bài bị NaN/Inf (hoặc OOM) ở dtype chính được ghi vào `skipped_<shard>.tsv` rồi, cuối lượt, trích lại ở float32
+bằng cách nạp từng model một (`extract_sequential`) và ghi vào một part riêng (meta `fp32_fallback_ids`). Bài
+vẫn hỏng ở float32 (NaN/Inf, sai hợp đồng C2) được ghi lý do `fallback_failed` và không thử lại; bài gặp lỗi khi
+chạy (OOM, lỗi CUDA, ... có thể tạm thời) không ghi gì, lần chạy sau thử lại. merge_cache.py báo thiếu cả hai.
+
 Ví dụ:
     # chạy thử 20 mẫu trên máy (bắt buộc trước khi lên Kaggle)
     python scripts/extract_features.py --pair qwen05b --inputs data/sample_debug.jsonl --out-dir features_cache_debug
@@ -22,12 +27,14 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+import torch
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.features.cache import load_cache, make_entry, save_cache, text_sha1, validate_entry  # noqa: E402
-from src.features.extractor import PAIRS, build_extractor  # noqa: E402
+from src.features.extractor import PAIRS, build_extractor, extract_sequential, load_pair_tokenizer  # noqa: E402
 from src.features.io_utils import DEFAULT_INPUTS, git_commit, load_jsonl, shard_of, split_name  # noqa: E402
 
 
@@ -51,6 +58,9 @@ def resolve_inputs(data_dir: Path, inputs: List[str]) -> List[Path]:
 
 
 META_KEYS = ("contract", "pair", "observer", "performer", "dtype", "max_length", "prefix_id")
+# lý do bỏ qua có thể khắc phục bằng cách trích lại ở float32, từng model một
+FALLBACK_REASONS = ("nonfinite", "oom")
+FALLBACK_CHUNK = 16  # số bài mỗi vòng nạp M1 -> M2 (giữ logits fp32 của M1 trong RAM; vocab Qwen ~152k)
 
 
 def check_meta(found: Dict[str, Any], expected: Dict[str, Any], where: Path) -> None:
@@ -78,14 +88,16 @@ def skip_log_path(out_dir: Path, pair: str, shard_tag: str) -> Path:
     return out_dir / pair / f"skipped_{shard_tag}.tsv"
 
 
-def load_skipped(out_dir: Path, pair: str, shard_tag: str, dtype: str) -> Dict[str, str]:
-    """sample_id -> lý do, cho các bài đã bị bỏ (NaN/Inf, 0 token) ở cùng dtype: không thử lại vô hạn."""
+def load_skipped(out_dir: Path, pair: str, shard_tag: str, dtype: str, split: str) -> Dict[str, str]:
+    """sample_id -> lý do (dòng cuối thắng), cho các bài của `split` đã bị bỏ (NaN/Inf, OOM, 0 token) ở cùng
+    dtype: không trích lại ở dtype đó; lý do trong FALLBACK_REASONS thì được trích lại ở float32. Lọc theo split
+    vì cùng một sample_id có thể nằm ở nhiều split (ví dụ bài gốc và bài stress-test)."""
     f = skip_log_path(out_dir, pair, shard_tag)
     out: Dict[str, str] = {}
     if f.exists():
         for line in f.read_text(encoding="utf-8").splitlines():
             parts = line.split("\t")
-            if len(parts) >= 4 and parts[2] == dtype:
+            if len(parts) >= 4 and parts[0] == split and parts[2] == dtype:
                 out[parts[1]] = parts[3]
     return out
 
@@ -148,6 +160,7 @@ def main() -> None:
 
     # Lập danh sách việc trước khi nạp model (để biết còn gì phải làm)
     plan: List[Tuple[str, Path, List[Dict[str, Any]], Dict[str, Any]]] = []
+    fallback: Dict[str, List[Dict[str, Any]]] = {}  # split -> bài cần trích lại ở float32
     for path in inputs:
         split = split_name(path)
         rows = load_jsonl(path)
@@ -157,24 +170,38 @@ def main() -> None:
         part_dir = args.out_dir / pair.name / "parts" / split
         done, _ = done_ids_in_parts(part_dir, shard_tag, expected)
         reuse = load_reuse(args.reuse, split, expected) if args.reuse else {}
-        skipped = load_skipped(args.out_dir, pair.name, shard_tag, args.dtype)
+        skipped = load_skipped(args.out_dir, pair.name, shard_tag, args.dtype, split)
         todo, reused = [], {}
         for r in rows:
             sha = text_sha1(r["full_text"])
-            if done.get(r["sample_id"]) == sha or r["sample_id"] in skipped:
+            if done.get(r["sample_id"]) == sha:
                 continue
             old = reuse.get(r["sample_id"])
             if old is not None and old["text_sha1"] == sha:
                 reused[r["sample_id"]] = old
+            elif r["sample_id"] in skipped:
+                if skipped[r["sample_id"]] in FALLBACK_REASONS:
+                    fallback.setdefault(split, []).append(r)
             else:
                 todo.append(r)
         print(f"[plan] {split:28s} shard {shard_tag}: {len(rows):5d} bài | đã xong {len(rows) - len(todo) - len(reused):5d} "
-              f"| dùng lại {len(reused):5d} | cần trích {len(todo):5d}", flush=True)
+              f"| dùng lại {len(reused):5d} | cần trích {len(todo):5d} | trích lại fp32 {len(fallback.get(split, [])):3d}",
+              flush=True)
         plan.append((split, part_dir, todo, reused))
 
-    if not any(todo or reused for _, _, todo, reused in plan):
+    if not fallback and not any(todo or reused for _, _, todo, reused in plan):
         print("Không còn gì phải trích.")
         return
+    if any(todo or reused for _, _, todo, reused in plan):
+        run_main(args, pair, shard_tag, expected, plan, fallback, t_start)
+    if fallback:
+        run_fp32_fallback(args, pair, shard_tag, expected, fallback)
+
+
+def run_main(args: argparse.Namespace, pair: Any, shard_tag: str, expected: Dict[str, Any],
+             plan: List[Tuple[str, Path, List[Dict[str, Any]], Dict[str, Any]]],
+             fallback: Dict[str, List[Dict[str, Any]]], t_start: float) -> None:
+    from src.features.cache import CONTRACT_VERSION
 
     # nạp + warmup (batch dài nhất) có dự phòng: OOM -> giảm batch; lỗi kernel -> eager; rồi đổi cách đặt model
     extractor, batch_size = build_extractor(pair, dtype=args.dtype, max_length=args.max_length,
@@ -208,6 +235,8 @@ def main() -> None:
             with bad_log.open("a", encoding="utf-8") as fh:
                 fh.write(f"{split}\t{r['sample_id']}\t{args.dtype}\t{reason}\n")
             print(f"    [BỎ QUA] {r['sample_id']}: {reason} ở {args.dtype} -> {bad_log.name}", flush=True)
+            if reason in FALLBACK_REASONS:
+                fallback.setdefault(split, []).append(r)
 
         # sắp theo độ dài để batch ít padding
         todo = sorted(todo, key=lambda r: len(r["full_text"]))
@@ -254,6 +283,60 @@ def main() -> None:
     st = extractor.stats
     print(f"Xong: {st['docs']:.0f} bài, {st['tokens']:.0f} token, {st['seconds'] / 3600:.2f} giờ GPU, "
           f"{st['tokens'] / max(st['seconds'], 1e-9):,.0f} token/s, {st['nonfinite_docs']:.0f} bài có NaN/Inf.")
+    extractor.close()  # trả VRAM cho bước trích lại fp32
+
+
+def run_fp32_fallback(args: argparse.Namespace, pair: Any, shard_tag: str, expected: Dict[str, Any],
+                      fallback: Dict[str, List[Dict[str, Any]]]) -> None:
+    """Trích lại ở float32 (nạp từng model một) các bài bị NaN/Inf hoặc OOM ở dtype chính, theo khúc
+    FALLBACK_CHUNK bài; sau mỗi khúc, mỗi split ghi một part riêng có meta `fp32_fallback_ids` (bị ngắt giữa chừng
+    thì lần chạy sau làm tiếp). Bài vẫn NaN/Inf hoặc sai C2 ở fp32 (lặp lại được) ghi `fallback_failed`, không
+    thử lại; bài gặp exception khi chạy (có thể tạm thời) không ghi gì và được thử lại ở lần chạy sau. Cache vẫn lưu float16
+    như mọi bài khác (hợp đồng C2)."""
+    from src.features.cache import CONTRACT_VERSION
+
+    rows = [(split, r) for split, rs in fallback.items() for r in rs]
+    print(f"[fp32] trích lại {len(rows)} bài ở float32 (nạp từng model một): "
+          f"{[r['sample_id'] for _, r in rows]}", flush=True)
+    tokenizer, prefix_id = load_pair_tokenizer(pair)
+    if "prefix_id" in expected and expected["prefix_id"] != prefix_id:
+        sys.exit(f"prefix_id lệch ({prefix_id} != {expected['prefix_id']})")
+    expected = {**expected, "prefix_id": prefix_id}
+    import transformers
+
+    meta = {"pair": pair.name, "observer": pair.observer, "performer": pair.performer, "dtype": args.dtype,
+            "max_length": args.max_length, "prefix_token": pair.prefix_token, "prefix_id": prefix_id,
+            "placement": "sequential-fp32", "torch": str(torch.__version__),
+            "transformers": str(transformers.__version__), "contract": CONTRACT_VERSION, "shard": shard_tag,
+            "commit": git_commit()}
+    bad_log = skip_log_path(args.out_dir, pair.name, shard_tag)
+    bad_log.parent.mkdir(parents=True, exist_ok=True)
+    for c in range(0, len(rows), FALLBACK_CHUNK):
+        chunk = rows[c : c + FALLBACK_CHUNK]
+        outs = extract_sequential(pair, [r["full_text"] for _, r in chunk], tokenizer, prefix_id, args.max_length,
+                                  torch.float32)
+        per_split: Dict[str, Dict[str, Any]] = {}
+        for (split, r), o in zip(chunk, outs):
+            if o is None:
+                print(f"    [fp32 chưa xong] {split}/{r['sample_id']}: lỗi khi chạy (xem log trên) -> thử lại lần sau",
+                      flush=True)
+                continue
+            entry = make_entry(r["full_text"], o["feats"], o["offsets"], o["n_tokens_full"], o["truncated"])
+            errs = (["NaN/Inf trong logits fp32"] if o["nonfinite"] else []) + validate_entry(entry, r["full_text"])
+            if errs:
+                with bad_log.open("a", encoding="utf-8") as fh:
+                    fh.write(f"{split}\t{r['sample_id']}\t{args.dtype}\tfallback_failed\n")
+                print(f"    [fp32 LỖI] {split}/{r['sample_id']}: {errs} -> không thử lại", flush=True)
+                continue
+            per_split.setdefault(split, {})[r["sample_id"]] = entry
+        for split, samples in per_split.items():
+            part_dir = args.out_dir / pair.name / "parts" / split
+            _, next_idx = done_ids_in_parts(part_dir, shard_tag, expected)
+            f = part_dir / f"{shard_tag}_p{next_idx:04d}.pt"
+            save_cache(f, samples, {**meta, "split": split, "fp32_fallback_ids": sorted(samples)})
+            print(f"    [ghi fp32] {f.relative_to(args.out_dir)} ({len(samples)} bài: {sorted(samples)})", flush=True)
+            if args.push_repo:
+                push_file(args.push_repo, f, f"features_cache/_parts/{pair.name}/{split}/{f.name}")
 
 
 if __name__ == "__main__":

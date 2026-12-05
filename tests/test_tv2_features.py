@@ -190,3 +190,164 @@ def test_binoculars_matches_official_implementation():
     x_ppl = (-(F.softmax(obs, -1) * F.log_softmax(perf, -1)).sum(-1)).mean()
     entry = {k: v.double() for k, v in out["feats"].items()}
     assert raw_binoculars(entry) == pytest.approx(float(ppl / x_ppl), rel=1e-5)
+
+
+# ---------------------------------------------------------------- review PR #12: fallback fp32, đủ bài, G1 trên điểm C3
+def _load_script(name: str):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(f"_script_{name}", PROJECT_ROOT / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_extract_sequential_matches_extract_batch():
+    from src.features.extractor import extract_sequential
+
+    ex = _tiny_extractor(True)
+    texts = ["câu một do người viết .", "câu hai do ai viết tiếp . câu ba do ai viết ."]
+    models = {"m1": ex.m1, "m2": ex.m2}
+    seq = extract_sequential(ex.pair, texts, ex.tokenizer, ex.prefix_id, ex.max_length, torch.float32,
+                             loader=models.__getitem__)
+    for a, b in zip(seq, ex.extract_batch(texts)):
+        assert a["offsets"] == b["offsets"] and a["nonfinite"] == 0
+        for k in a["feats"]:
+            assert torch.allclose(a["feats"][k].float(), b["feats"][k].float(), atol=1e-4), k
+
+
+def _entry(text: str, L: int = 4, seed: int = 0):
+    g = torch.Generator().manual_seed(seed)
+    feats = {k: -torch.rand(L, generator=g) * 3 for k in ("logp_M1", "logp_M2")}
+    feats.update({k: torch.rand(L, generator=g) + 0.5 for k in ("xent_12", "ent_1", "ent_2", "var_1")})
+    feats["rank_M2"] = torch.ones(L, dtype=torch.int64)
+    return make_entry(text, feats, [[0, 1]] * L, L, False)
+
+
+def test_merge_cache_fails_on_skipped_docs(tmp_path):
+    import json
+    import subprocess
+
+    rows = [{"sample_id": f"d{i}", "full_text": f"văn bản {i}", "doc_label": i % 2} for i in range(3)]
+    data = tmp_path / "test.jsonl"
+    data.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    parts = tmp_path / "cache" / "pp" / "parts"
+    meta = {"pair": "pp", "observer": "a", "performer": "b", "dtype": "float16", "max_length": 8, "prefix_id": 1}
+    save_cache(parts / "test" / "s0of1_p0000.pt", {r["sample_id"]: _entry(r["full_text"]) for r in rows[:2]}, meta)
+    (tmp_path / "cache" / "pp" / "skipped_s0of1.tsv").write_text("test\td2\tfloat16\tnonfinite\n", encoding="utf-8")
+    cmd = [sys.executable, str(PROJECT_ROOT / "scripts/merge_cache.py"), "--pair", "pp", "--parts-dir", str(parts),
+           "--out-dir", str(tmp_path / "out"), "--inputs", str(data)]
+    assert subprocess.run(cmd, capture_output=True).returncode != 0  # bài bị skip = thiếu -> lỗi
+    assert not (tmp_path / "out" / "test.pt").exists()
+    # trích lại fp32 xong (part mới có meta fp32_fallback_ids) -> gộp được, meta ghi lại bài trích lại
+    save_cache(parts / "test" / "s0of1_p0001.pt", {"d2": _entry("văn bản 2")}, {**meta, "fp32_fallback_ids": ["d2"]})
+    assert subprocess.run(cmd, capture_output=True).returncode == 0
+    merged = load_cache(tmp_path / "out" / "test.pt")
+    assert sorted(merged["samples"]) == ["d0", "d1", "d2"]
+    assert merged["meta"]["fp32_fallback_ids"] == ["d2"] and merged["meta"]["missing_ids"] == {}
+
+
+def test_run_zeroshot_coverage_problems():
+    rz = _load_script("run_zeroshot")
+    rows = [{"sample_id": "a", "full_text": "x"}, {"sample_id": "b", "full_text": "y"}]
+    assert rz.coverage_problems({"a": _entry("x"), "b": _entry("y")}, rows) == []
+    probs = rz.coverage_problems({"a": _entry("x"), "c": _entry("z")}, rows)
+    assert any(p.startswith("thiếu 1") and "'b'" in p for p in probs) and any(p.startswith("thừa 1") for p in probs)
+    assert any(p.startswith("lệch sha1") for p in rz.coverage_problems({"a": _entry("x"), "b": _entry("khác")}, rows))
+
+
+def test_g1_gate_uses_c3_scores_scale_free():
+    """G1 xét D gốc (điểm C3) theo sai số / độ phân tán giữa các bài, Binoculars thêm ngưỡng tuyệt đối 1e-2."""
+    g1 = _load_script("g1_check")
+    L = 900
+    a = {k: torch.zeros(L, dtype=torch.float64) for k in ("logp_M2", "ent_1", "logp_M1")}
+    a.update({"xent_12": torch.ones(L, dtype=torch.float64), "var_1": torch.ones(L, dtype=torch.float64)})
+    b = dict(a)
+    # lệch logp_M1 đều delta mỗi token, var = 1: D lệch L*delta/sqrt(L) = 30*delta = 0.02, D/sqrt(L) lệch 0.02/30
+    b["logp_M1"] = torch.full((L,), 0.02 / 30, dtype=torch.float64)
+    e = g1.score_errors(a, b)
+    assert e["fastdetectgpt"] == pytest.approx(0.02)
+    assert e["fastdetectgpt_norm"] == pytest.approx(0.02 / 30)
+    wide = {"binoculars": 1.0, "fastdetectgpt": 1.0, "fastdetectgpt_norm": 1.0}
+    assert g1.error_check([e], wide)["pass"]  # |ΔD| = 0.02 > 1e-2 nhưng chỉ 2% độ phân tán -> PASS
+    narrow = {**wide, "fastdetectgpt": 0.1}  # |ΔD| = 20% độ phân tán của D -> FAIL dù D/sqrt(L) lệch rất nhỏ
+    chk = g1.error_check([e], narrow)
+    assert not chk["pass"] and chk["max_err_over_std_fastdetectgpt"] == pytest.approx(0.2)
+    b["logp_M2"] = torch.full((L,), -0.05, dtype=torch.float64)  # Binoculars lệch 0.05 > 1e-2 -> FAIL
+    assert not g1.error_check([g1.score_errors(a, b)], wide)["pass"]
+    c = dict(a)
+    c["logp_M1"] = torch.full((L,), 0.1, dtype=torch.float64)
+    sp = g1.score_spread([a, c])
+    assert sp["fastdetectgpt"] == pytest.approx(abs(g1.raw_fast_detectgpt(c) - g1.raw_fast_detectgpt(a)) / 2 ** 0.5)
+
+
+@pytest.mark.parametrize("mode", ["ok", "error", "nan"])
+def test_extract_features_fp32_fallback_flow(tmp_path, monkeypatch, capsys, mode):
+    """Bài NaN ở fp16 -> ghi skip log -> trích lại fp32 vào part riêng. Ở fp32: lỗi khi chạy (error) -> thử lại
+    lần sau; vẫn NaN (nan) -> fallback_failed, không thử lại.
+    Cùng sample_id ở split khác không bị ảnh hưởng (skip log lọc theo split)."""
+    import json
+
+    from src.features.extractor import extract_sequential
+
+    ef = _load_script("extract_features")
+    ex = _tiny_extractor(True)
+    ex.dtype = "float16"  # chỉ là nhãn trong meta (model tí hon vẫn chạy fp32), khớp --dtype mặc định
+    models = {"m1": ex.m1, "m2": ex.m2}
+    bad_text = "câu ba do ai viết ."
+    calls = {"seq": 0}
+
+    def fake_safe(texts):
+        outs = ex.extract_batch(texts)
+        for t, o in zip(texts, outs):
+            o["nonfinite"] = int(t == bad_text)
+        return outs
+
+    def fake_seq(*a, **k):
+        calls["seq"] += 1
+        if mode == "error":
+            return [None] * len(a[1])
+        outs = extract_sequential(*a, loader=models.__getitem__, **k)
+        for o in outs:
+            o["nonfinite"] = int(mode == "nan")
+        return outs
+
+    monkeypatch.setattr(ex, "extract_batch_safe", fake_safe)
+    monkeypatch.setattr(ef, "PAIRS", {"tiny": ex.pair})
+    monkeypatch.setattr(ef, "build_extractor", lambda *a, **k: (ex, 2))
+    monkeypatch.setattr(ef, "load_pair_tokenizer", lambda pair: (ex.tokenizer, ex.prefix_id))
+    monkeypatch.setattr(ef, "extract_sequential", fake_seq)
+    monkeypatch.setattr(ex, "close", lambda: None)
+    rows = {"a": [("d0", "câu một do người viết ."), ("d1", bad_text), ("d2", "câu hai do ai viết tiếp .")],
+            "b": [("d1", "câu một do ai viết .")]}  # d1 cũng có ở split b, văn bản khác, không lỗi
+    for split, rs in rows.items():
+        (tmp_path / f"{split}.jsonl").write_text("".join(json.dumps({"sample_id": s, "full_text": t}, ensure_ascii=False)
+                                                         + "\n" for s, t in rs), encoding="utf-8")
+    base = ["x", "--pair", "tiny", "--out-dir", str(tmp_path / "fc"), "--max-length", "64", "--inputs"]
+    monkeypatch.setattr(sys, "argv", base + [str(tmp_path / "a.jsonl")])
+    ef.main()
+    skip_log = (tmp_path / "fc/tiny/skipped_s0of1.tsv").read_text(encoding="utf-8").splitlines()
+    assert skip_log[0] == "a\td1\tfloat16\tnonfinite" and calls["seq"] == 1
+    parts_a = sorted((tmp_path / "fc/tiny/parts/a").glob("*.pt"))
+    got_a = {s: load_cache(f) for f in parts_a for s in load_cache(f)["samples"]}
+    # split b chạy sau, khi skip log đã có a/d1: d1 của b phải được trích bình thường, không qua fp32
+    monkeypatch.setattr(sys, "argv", base + [str(tmp_path / "a.jsonl"), str(tmp_path / "b.jsonl")])
+    ef.main()
+    parts_b = sorted((tmp_path / "fc/tiny/parts/b").glob("*.pt"))
+    assert len(parts_b) == 1 and "fp32_fallback_ids" not in load_cache(parts_b[0])["meta"]
+    assert "d1" in load_cache(parts_b[0])["samples"]
+    retried = 1 if mode == "error" else 0
+    assert calls["seq"] == 1 + retried
+    if mode == "ok":
+        assert sorted(got_a) == ["d0", "d1", "d2"] and got_a["d1"]["meta"]["fp32_fallback_ids"] == ["d1"]
+        assert validate_entry(got_a["d1"]["samples"]["d1"], bad_text) == []
+    elif mode == "error":  # lỗi khi chạy (có thể tạm thời): không ghi fallback_failed, lần sau thử lại
+        assert sorted(got_a) == ["d0", "d2"] and len(skip_log) == 1
+    else:
+        assert sorted(got_a) == ["d0", "d2"] and skip_log[-1] == "a\td1\tfloat16\tfallback_failed"
+    capsys.readouterr()
+    ef.main()  # chạy lại
+    if mode == "error":  # vẫn thử lại fp32 bài a/d1
+        assert calls["seq"] == 3
+    else:  # không còn gì: không trích lại, không thử lại fp32
+        assert calls["seq"] == 1 and "Không còn gì phải trích" in capsys.readouterr().out

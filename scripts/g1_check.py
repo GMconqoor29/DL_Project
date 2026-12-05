@@ -5,6 +5,11 @@ Các bước:
   2. NaN/Inf trong logits fp16.
   3. Điểm tính từ cache (lưu float16) so với điểm tính trực tiếp (float32, cùng lượt chạy): sai số lưu trữ.
   4. Tham chiếu fp32 trên 20 mẫu debug (nạp từng model một, chia qua mọi GPU/CPU): sai số fp16 so với fp32.
+     Xét trên đúng các điểm xuất ra C3 (Binoculars, Fast-DetectGPT gốc D), theo hai điều kiện:
+       - Binoculars (thang O(1)): max|Δ| < 1e-2 như plan;
+       - mọi điểm C3: max|Δ| / std(điểm giữa các bài của lượt G1) < 0.1 — sai số so với độ phân tán giữa các
+         bài, không phụ thuộc thang. D gốc tăng theo sqrt(L) (L ~ 165-950) nên |ΔD| tuyệt đối không so được với
+         1e-2; |ΔD|, |Δ(D/sqrt(L))| vẫn được ghi để tham khảo.
   5. AUROC của từng detector trên N mẫu.
   6. Ước lượng thời gian trích toàn bộ data-v1 từ tốc độ đo được.
 Kết quả: <out>/g1_report.json + in PASS/FAIL cho từng điều kiện.
@@ -31,11 +36,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.features.cache import make_entry  # noqa: E402
-from src.features.extractor import (PAIRS, build_extractor, load_causal_lm, token_features_from_logits,  # noqa: E402
-                                    tokenize_text)
+from src.features.extractor import PAIRS, build_extractor, extract_sequential, tokenize_text  # noqa: E402
 from src.features.io_utils import DEFAULT_INPUTS, git_commit, load_jsonl  # noqa: E402
 from src.models.thresholds import auroc  # noqa: E402
-from src.models.zeroshot import DETECTORS, fast_detectgpt_length_normalized, raw_binoculars  # noqa: E402
+from src.models.zeroshot import (DETECTORS, fast_detectgpt_length_normalized, raw_binoculars,  # noqa: E402
+                                 raw_fast_detectgpt)
 
 CORE_CALIB_ST12 = DEFAULT_INPUTS[:-1]
 ST3 = DEFAULT_INPUTS[-1:]
@@ -50,31 +55,46 @@ def pick_auroc_set(path: Path, n: int, seed: int) -> List[Dict[str, Any]]:
     return human[: n // 2] + ai[: n - n // 2]
 
 
-@torch.no_grad()
 def fp32_reference(pair_name: str, texts: List[str], max_length: int, tokenizer: Any, prefix_id: Any) -> List[Dict[str, torch.Tensor]]:
     """Nạp lần lượt M1 rồi M2 ở float32 (device_map=auto qua mọi GPU, tràn sang CPU nếu cần)."""
-    pair = PAIRS[pair_name]
-    toks = [tokenize_text(tokenizer, t, max_length, prefix_id) for t in texts]
-    lp1_store: List[torch.Tensor] = []
-    m1 = load_causal_lm(pair.observer, torch.float32, "cpu", pair.trust_remote_code, device_map="auto")
-    for t in toks:
-        ids = torch.tensor([t.input_ids])
-        dev = m1.get_input_embeddings().weight.device
-        logits = m1(input_ids=ids.to(dev), use_cache=False).logits[0, :-1]
-        lp1_store.append(torch.log_softmax(logits.float(), -1).cpu())
-        del logits
-    del m1
-    gc.collect(), torch.cuda.empty_cache() if torch.cuda.is_available() else None
-    m2 = load_causal_lm(pair.performer, torch.float32, "cpu", pair.trust_remote_code, device_map="auto")
-    out = []
-    for t, lp1 in zip(toks, lp1_store):
-        ids = torch.tensor([t.input_ids])
-        dev = m2.get_input_embeddings().weight.device
-        logits2 = m2(input_ids=ids.to(dev), use_cache=False).logits[0, :-1]
-        out.append(token_features_from_logits(lp1.to(logits2.device), logits2, ids[0, 1:]))
-        del logits2
-    del m2
-    gc.collect(), torch.cuda.empty_cache() if torch.cuda.is_available() else None
+    outs = extract_sequential(PAIRS[pair_name], texts, tokenizer, prefix_id, max_length, torch.float32)
+    if any(o is None for o in outs):
+        raise RuntimeError(f"tham chiếu fp32 lỗi ở {sum(o is None for o in outs)}/{len(outs)} bài (xem log)")
+    return [o["feats"] for o in outs]
+
+
+SCORES = {"binoculars": raw_binoculars, "fastdetectgpt": raw_fast_detectgpt,
+          "fastdetectgpt_norm": fast_detectgpt_length_normalized}
+C3_SCORES = ("binoculars", "fastdetectgpt")  # điểm xuất ra file dự đoán C3
+ABS_GATED = ("binoculars",)  # thang O(1): so được với ngưỡng tuyệt đối của plan
+
+
+def score_errors(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, float]:
+    """|Δ| giữa hai entry cho Binoculars, Fast-DetectGPT gốc D (điểm C3) và D/sqrt(L)."""
+    return {k: abs(fn(a) - fn(b)) for k, fn in SCORES.items()}
+
+
+def score_spread(entries: List[Dict[str, Any]]) -> Dict[str, float]:
+    """std của từng điểm giữa các bài (dùng mọi bài của lượt G1: 20 debug + N bài AUROC, cả hai nhãn — nên gồm cả
+    khoảng cách giữa hai lớp). Bỏ điểm không hữu hạn, như bước AUROC."""
+    out = {}
+    for k, fn in SCORES.items():
+        vals = torch.tensor([v for v in (fn(e) for e in entries) if math.isfinite(v)], dtype=torch.float64)
+        out[k] = float(vals.std()) if vals.numel() > 1 else float("nan")
+    return out
+
+
+def error_check(errs: List[Dict[str, float]], spread: Dict[str, float], tol: float = 1e-2,
+                rel_tol: float = 0.1) -> Dict[str, Any]:
+    """PASS khi (1) max|Δ| < tol với điểm thang O(1) (ABS_GATED) và (2) max|Δ| / std < rel_tol với mọi điểm C3."""
+    mx = {k: max(e[k] for e in errs) for k in SCORES}
+    rel = {k: mx[k] / spread[k] if spread[k] > 0 else float("nan") for k in SCORES}
+    ok = all(mx[k] < tol for k in ABS_GATED) and all(rel[k] < rel_tol for k in C3_SCORES)  # NaN -> False
+    out: Dict[str, Any] = {"pass": ok, "abs_tol": tol, "abs_gated": list(ABS_GATED),
+                           "rel_tol": rel_tol, "rel_gated": list(C3_SCORES)}
+    out.update({f"max_abs_err_{k}": v for k, v in mx.items()})
+    out.update({f"max_err_over_std_{k}": v for k, v in rel.items()})
+    out.update({f"std_{k}": v for k, v in spread.items()})
     return out
 
 
@@ -140,11 +160,9 @@ def main() -> None:
     def feats_as_entry(f: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
         return {k: v.double() for k, v in f.items()}
 
-    store_err_b = max(abs(raw_binoculars(cached[s]) - raw_binoculars(feats_as_entry(direct[s]))) for s in cached)
-    store_err_f = max(abs(fast_detectgpt_length_normalized(cached[s]) - fast_detectgpt_length_normalized(feats_as_entry(direct[s]))) for s in cached)
-    report["checks"]["cache_vs_direct_lt_1e-2"] = {"pass": store_err_b < 1e-2 and store_err_f < 1e-2,
-                                                   "max_abs_err_binoculars": store_err_b,
-                                                   "max_abs_err_fastdetectgpt_norm": store_err_f}
+    spread = score_spread([cached[s] for s in cached])  # độ phân tán điểm giữa các bài (fp16, ~116 bài)
+    report["checks"]["cache_vs_direct_lt_1e-2"] = error_check(
+        [score_errors(cached[s], feats_as_entry(direct[s])) for s in cached], spread)
 
     # 6. Ước lượng thời gian (đếm token bằng tokenizer, chỉ CPU)
     tok, prefix_id = ex.tokenizer, ex.prefix_id
@@ -199,15 +217,8 @@ def main() -> None:
             t0 = time.time()
             texts = [r["full_text"] for r in debug_rows]
             ref = fp32_reference(args.pair, texts, args.max_length, tok, prefix_id)
-            diffs_b, diffs_f = [], []
-            for r, f32 in zip(debug_rows, ref):
-                e = cached[r["sample_id"]]
-                diffs_b.append(abs(raw_binoculars(e) - raw_binoculars(feats_as_entry(f32))))
-                diffs_f.append(abs(fast_detectgpt_length_normalized(e) - fast_detectgpt_length_normalized(feats_as_entry(f32))))
-            report["checks"]["fp16_cache_vs_fp32_lt_1e-2"] = {"pass": max(diffs_b) < 1e-2 and max(diffs_f) < 1e-2,
-                                                              "max_abs_err_binoculars": max(diffs_b),
-                                                              "max_abs_err_fastdetectgpt_norm": max(diffs_f),
-                                                              "seconds": time.time() - t0}
+            errs = [score_errors(cached[r["sample_id"]], feats_as_entry(f32)) for r, f32 in zip(debug_rows, ref)]
+            report["checks"]["fp16_cache_vs_fp32_lt_1e-2"] = {**error_check(errs, spread), "seconds": time.time() - t0}
         except Exception as exc:  # OOM... -> ghi nhận là FAIL của riêng bước này, giữ phần còn lại của báo cáo
             report["checks"]["fp16_cache_vs_fp32_lt_1e-2"] = {"pass": False, "error": repr(exc)}
 
