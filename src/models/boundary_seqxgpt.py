@@ -20,7 +20,7 @@ from torch.nn import functional as F
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence, pad_sequence
 from torch.utils.data import DataLoader
 
-from src.data.validate import load_jsonl
+from src.data.probes import load_jsonl
 from src.models.smoothing import moving_average, step_decode, threshold_decode
 
 
@@ -100,9 +100,28 @@ def collate_examples(examples: list[Example]):
     )
 
 
+def clip_token_features(features: Tensor) -> Tensor:
+    clipped = features.clone()
+    clipped[..., :2].clamp_(min=-30)
+    clipped[..., TOKEN_FIELDS.index("xent_12")].clamp_(max=100)
+    clipped[..., TOKEN_FIELDS.index("var_1")].clamp_(max=100)
+    return clipped
+
+
+def fit_feature_stats(training: list[Example]) -> tuple[Tensor, Tensor]:
+    """Fit per-token population statistics before batching can add padding."""
+    tokens = torch.cat([example.token_features for example in training])
+    std, mean = torch.std_mean(clip_token_features(tokens), dim=0, correction=0)
+    std = torch.where(std > 1e-6, std, 1.0)
+    return mean, std
+
+
 class SeqXGPTBoundary(nn.Module):
-    def __init__(self):
+    def __init__(self, feature_stats: tuple[Tensor, Tensor] | None = None):
         super().__init__()
+        mean, std = feature_stats if feature_stats is not None else (None, None)
+        self.register_buffer("feature_mean", mean, persistent=False)
+        self.register_buffer("feature_std", std, persistent=False)
         self.conv1 = nn.Conv1d(len(TOKEN_FIELDS), 32, kernel_size=3, padding=1)
         self.conv2 = nn.Conv1d(32, 32, kernel_size=3, padding=1)
         self.lstm = nn.LSTM(32, 32, num_layers=2, batch_first=True, bidirectional=True)
@@ -110,6 +129,9 @@ class SeqXGPTBoundary(nn.Module):
 
     def forward(self, token_features: Tensor, indices: Tensor, num_sentences: int):
         token_mask = indices >= 0
+        if self.feature_mean is not None:
+            token_features = (clip_token_features(token_features) - self.feature_mean) / self.feature_std
+            token_features = token_features.masked_fill(~token_mask.unsqueeze(-1), 0)
         hidden = self.conv1(token_features.transpose(1, 2)).relu()
         hidden = hidden.masked_fill(~token_mask[:, None, :], 0)
         hidden = self.conv2(hidden).relu().transpose(1, 2)
@@ -200,7 +222,8 @@ def main():
         checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
         if checkpoint["pair"] != pair:
             parser.error(f"Checkpoint expects cache pair {checkpoint['pair']}, got {pair}")
-        model = SeqXGPTBoundary().to(device)
+        # Checkpoints saved before normalization expect the original features.
+        model = SeqXGPTBoundary(checkpoint.get("feature_stats")).to(device)
         model.load_state_dict(checkpoint["model"])
         export_predictions(model, examples, args, device)
         return
@@ -210,7 +233,8 @@ def main():
     if pair != val_pair or {row.sample_id for row in training} & {row.sample_id for row in validation}:
         parser.error("Train and validation require the same model pair and disjoint sample IDs")
     torch.manual_seed(args.seed)
-    model = SeqXGPTBoundary().to(device)
+    feature_stats = fit_feature_stats(training)
+    model = SeqXGPTBoundary(feature_stats).to(device)
     batches = DataLoader(training, batch_size=args.batch_size, shuffle=True, collate_fn=collate_examples)
     val_batches = DataLoader(validation, batch_size=args.batch_size, collate_fn=collate_examples)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
@@ -224,7 +248,7 @@ def main():
             best = val_loss
             with TemporaryDirectory(dir=args.checkpoint.parent) as temp_dir:
                 temp_file = Path(temp_dir) / args.checkpoint.name
-                torch.save(dict(model=model.state_dict(), pair=pair, seed=args.seed), temp_file)
+                torch.save(dict(model=model.state_dict(), pair=pair, seed=args.seed, feature_stats=feature_stats), temp_file)
                 temp_file.replace(args.checkpoint)
 
 
