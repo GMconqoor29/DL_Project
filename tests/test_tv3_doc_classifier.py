@@ -4,30 +4,42 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List
 
 import numpy as np
 import pytest
 import torch
+from torch import nn
+from torch.utils.data import DataLoader
 from transformers import RobertaConfig, RobertaModel
 
+from src.data.text_utils import normalize_text_basic
 from src.models.doc_classifier import (
     C2_CONTRACT_VERSION,
     STAT_FEATURE_NAMES,
     DocClassifierPredictor,
+    DocDataset,
+    DocSample,
     FeatureScaler,
     MaskedWindowAttentionPool,
+    PhoBERTDocEncoder,
     chunk_token_ids,
+    evaluate_model,
     extract_doc_stat_features,
     load_doc_samples,
     load_jsonl,
+    main,
+    make_collate_fn,
     predict_from_checkpoint,
     run_stat_ablation,
     segment_vi_text,
+    split_sentence_spans,
     stat_dict_to_vector,
     text_sha1,
     token_sentence_index,
     train_single_seed,
+    write_c3_predictions,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +52,7 @@ class _TinyWordTokenizer:
     bos_token_id = 0
     pad_token_id = 1
     eos_token_id = 2
+    model_max_length = 256
 
     def __call__(self, text: str, add_special_tokens: bool = False, truncation: bool = False) -> Dict[str, List[int]]:
         tokens = text.split()
@@ -210,7 +223,7 @@ def test_stat_features_length_invariant_and_no_forbidden_fields() -> None:
 
     # Đảm bảo token_sentence_index khớp khoảng trắng giữa câu
     idx = token_sentence_index([[0, 3], [12, 13], [13, 16]], [[0, 12], [13, 25]])
-    assert idx == [0, 1, 1]
+    assert idx.tolist() == [0, 1, 1]
 
 
 def test_c2_cache_validation_rejects_stale_or_mismatch(tmp_path: Path) -> None:
@@ -385,3 +398,218 @@ def test_end_to_end_phobert_hybrid_and_ablation_on_sample_debug(tmp_path: Path) 
     )
     assert len(load_jsonl(c3_lr)) == 20
     assert len(load_jsonl(c3_lgb)) == 20
+
+
+def _build_cache_entry_for_spans(text: str, spans: List[List[int]], sent_logp_vals: List[float]) -> Dict[str, Any]:
+    offsets: List[List[int]] = []
+    lp1, lp2, xent, ent1, ent2, var1, rank2 = [], [], [], [], [], [], []
+    for (st, ed), s_val in zip(spans, sent_logp_vals):
+        cursor = st
+        while cursor < ed:
+            nxt = min(cursor + 6, ed)
+            offsets.append([cursor, nxt])
+            cursor = nxt
+            lp1.append(s_val - 0.1)
+            lp2.append(s_val)
+            xent.append(2.3)
+            ent1.append(1.9)
+            ent2.append(1.8)
+            var1.append(1.4)
+            rank2.append(3)
+    L = len(offsets)
+    return {
+        "text_sha1": text_sha1(text),
+        "logp_M1": torch.tensor(lp1, dtype=torch.float16),
+        "logp_M2": torch.tensor(lp2, dtype=torch.float16),
+        "xent_12": torch.tensor(xent, dtype=torch.float16),
+        "ent_1": torch.tensor(ent1, dtype=torch.float16),
+        "ent_2": torch.tensor(ent2, dtype=torch.float16),
+        "var_1": torch.tensor(var1, dtype=torch.float16),
+        "rank_M2": torch.tensor(rank2, dtype=torch.int32),
+        "char_offsets": torch.tensor(offsets, dtype=torch.int32),
+        "n_tokens_full": L,
+        "truncated": False,
+    }
+
+
+def test_hybrid_predict_text_without_spans_preserves_exclamations_and_validates_cache(tmp_path: Path) -> None:
+    tok = _TinyWordTokenizer()
+    enc = _tiny_encoder()
+    cache_path = _make_fake_c2_cache(SAMPLE_DEBUG, tmp_path / "cache" / "sample_debug.pt", pair="fake")
+    pair, samples_hybrid = load_doc_samples(SAMPLE_DEBUG, tokenizer=tok, cache_path=cache_path)
+    scaler = FeatureScaler.fit(np.stack([s.stat_vec for s in samples_hybrid], axis=0), cache_pair=str(pair))
+    res = train_single_seed(
+        mode="hybrid",
+        train_samples=samples_hybrid,
+        val_samples=samples_hybrid,
+        pad_token_id=tok.pad_token_id,
+        backbone=enc,
+        backbone_name="tiny-test",
+        cache_pair=pair,
+        scaler=scaler,
+        seed=42,
+        epochs=1,
+        batch_size=4,
+        grad_accum=2,
+        backbone_lr=1e-3,
+        head_lr=2e-3,
+        weight_decay=0.01,
+        warmup_ratio=0.1,
+        patience=2,
+        max_len=256,
+        stride=128,
+        max_windows=6,
+        attn_dim=16,
+        mlp_hidden=32,
+        dropout=0.1,
+        grad_checkpointing=False,
+        fp16=False,
+        pos_weight=None,
+        device=torch.device("cpu"),
+        output_dir=tmp_path / "weights_hybrid",
+    )
+    predictor = DocClassifierPredictor.from_checkpoint(
+        Path(res["checkpoint"]), device="cpu", backbone_override=_tiny_encoder(), tokenizer_override=tok
+    )
+
+    raw_text = (
+        "Thật tuyệt vời! Học sinh Việt Nam rất chăm chỉ.\n\n"
+        "Tóm lại, hãy kiểm tra kỹ kết quả này! Mọi thông số đều rõ ràng."
+    )
+    norm_text = normalize_text_basic(raw_text)
+    spans = split_sentence_spans(norm_text)
+    assert len(spans) == 4
+    assert [norm_text[st:ed] for st, ed in spans] == [
+        "Thật tuyệt vời!",
+        "Học sinh Việt Nam rất chăm chỉ.",
+        "Tóm lại, hãy kiểm tra kỹ kết quả này!",
+        "Mọi thông số đều rõ ràng.",
+    ]
+
+    cache_entry = _build_cache_entry_for_spans(norm_text, spans, [-2.5, -0.8, -2.2, -0.5])
+    feats = extract_doc_stat_features(cache_entry, spans)
+    for k in ("sent_logp_m2_std", "sent_logp_m2_half_diff", "sent_logp_m2_max_drop", "sent_logp_m2_max_rise"):
+        assert abs(feats[k]) > 1e-4, f"{k} không được suy biến về 0"
+
+    score_auto = predictor.predict_text(raw_text, cache_entry=cache_entry)
+    score_explicit = predictor.predict_text(raw_text, cache_entry=cache_entry, sentence_char_spans=spans)
+    assert 0.0 <= score_auto <= 1.0
+    assert abs(score_auto - score_explicit) < 1e-6
+
+    # Nếu cache_entry trích trên văn bản thô trước normalize_text_basic -> phải bị từ chối
+    unnorm_text = "**Thật tuyệt vời!**   Học sinh Việt Nam rất chăm chỉ."
+    bad_entry = _build_cache_entry_for_spans(unnorm_text, [[0, len(unnorm_text)]], [-1.5])
+    with pytest.raises(ValueError, match="text_sha1"):
+        predictor.predict_text(unnorm_text, cache_entry=bad_entry)
+
+
+def test_high_logit_precision_not_rounded_or_saturated_in_c3(tmp_path: Path) -> None:
+    class _FixedLogitsModel(nn.Module):
+        def forward(self, input_ids, attention_mask, window_mask, stat_features=None):
+            return torch.tensor([15.0, 20.0], dtype=torch.float32, device=input_ids.device)
+
+    samples = [
+        DocSample(sample_id="s1", windows=[[0, 5, 2]], label=0, stat_vec=None),
+        DocSample(sample_id="s2", windows=[[0, 6, 2]], label=1, stat_vec=None),
+    ]
+    loader = DataLoader(DocDataset(samples), batch_size=2, shuffle=False, collate_fn=make_collate_fn(1))
+    ids, scores, _ = evaluate_model(_FixedLogitsModel(), loader, torch.device("cpu"))
+    assert scores[0] < scores[1] < 1.0
+
+    out_file = write_c3_predictions(tmp_path / "high_logits.jsonl", ids, scores)
+    rows = load_jsonl(out_file)
+    assert rows[0]["doc_score"] < rows[1]["doc_score"] < 1.0
+    assert rows[0]["doc_score"] == pytest.approx(scores[0], rel=0.0, abs=1e-15)
+
+
+def test_phobert_doc_encoder_fp16_mean_pool_no_overflow() -> None:
+    class _OutlierFp16Backbone(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.config = SimpleNamespace(hidden_size=16)
+
+        def forward(self, input_ids, attention_mask):
+            bsz, seq_len = input_ids.shape
+            hidden = torch.full((bsz, seq_len, 16), 500.0, dtype=torch.float16, device=input_ids.device)
+            return SimpleNamespace(last_hidden_state=hidden)
+
+    doc_enc = PhoBERTDocEncoder(backbone=_OutlierFp16Backbone(), attn_dim=8, dropout=0.0).eval().half()
+    input_ids = torch.ones((1, 1, 256), dtype=torch.long)
+    attention_mask = torch.ones((1, 1, 256), dtype=torch.long)
+    window_mask = torch.ones((1, 1), dtype=torch.bool)
+
+    doc_emb, weights = doc_enc(input_ids, attention_mask, window_mask)
+    assert torch.isfinite(doc_emb).all()
+    assert torch.isfinite(weights).all()
+    assert torch.allclose(doc_emb.float(), torch.full((1, 16), 500.0), atol=1.0)
+
+
+def test_collate_fn_handles_partial_missing_labels() -> None:
+    collate_fn = make_collate_fn(pad_token_id=1)
+    batch = [
+        {"sample_id": "a", "windows": [[0, 4, 2]], "label": 1, "stat_vec": None},
+        {"sample_id": "b", "windows": [[0, 5, 2]], "label": None, "stat_vec": None},
+    ]
+    out = collate_fn(batch)
+    assert out["labels"] is None
+
+
+def test_cli_main_train_and_predict_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tok = _TinyWordTokenizer()
+    monkeypatch.setattr("src.models.doc_classifier.AutoTokenizer.from_pretrained", lambda *a, **kw: tok)
+    monkeypatch.setattr("src.models.doc_classifier.AutoModel.from_pretrained", lambda *a, **kw: _tiny_encoder())
+
+    out_dir = tmp_path / "cli_weights"
+    preds_dir = tmp_path / "cli_preds"
+
+    main(
+        [
+            "train",
+            "--mode",
+            "phobert",
+            "--train",
+            str(SAMPLE_DEBUG),
+            "--val",
+            str(SAMPLE_DEBUG),
+            "--output-dir",
+            str(out_dir),
+            "--backbone",
+            "tiny-cli",
+            "--seeds",
+            "42",
+            "--epochs",
+            "1",
+            "--batch-size",
+            "4",
+            "--grad-accum",
+            "2",
+            "--attn-dim",
+            "16",
+            "--device",
+            "cpu",
+        ]
+    )
+    assert tok.model_max_length == 1_000_000
+    summary = json.loads((out_dir / "summary_3seeds.json").read_text(encoding="utf-8"))
+    assert summary["best_seed"] == 42
+
+    main(
+        [
+            "predict",
+            "--checkpoint",
+            str(out_dir / "seed_42" / "best_model.pt"),
+            "--data",
+            str(SAMPLE_DEBUG),
+            "--output-dir",
+            str(preds_dir),
+            "--model-name",
+            "cli_phobert",
+            "--batch-size",
+            "4",
+            "--device",
+            "cpu",
+        ]
+    )
+    c3_rows = load_jsonl(preds_dir / "cli_phobert_sample_debug.jsonl")
+    assert len(c3_rows) == 20
+    assert all(set(r.keys()) == {"sample_id", "doc_score", "sent_probs", "b_hat"} for r in c3_rows)

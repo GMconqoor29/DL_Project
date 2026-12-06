@@ -19,17 +19,15 @@ from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import json
-import logging
 import math
 import os
 import random
-from bisect import bisect_right
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -40,20 +38,19 @@ from torch import Tensor, nn
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModel, AutoTokenizer, get_cosine_schedule_with_warmup
 
-from src.data.text_utils import build_text_and_spans, normalize_text_basic, split_sentences
+from src.data.text_utils import ABBREV_PATTERN, normalize_text_basic
+from src.features.cache import (
+    CONTRACT_VERSION as C2_CONTRACT_VERSION,
+    load_cache,
+    text_sha1,
+    token_sentence_index,
+    validate_entry,
+)
+from src.features.io_utils import load_jsonl
+from src.models.thresholds import youden_threshold
+from src.models.zeroshot import doc_stat_features
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-C2_CONTRACT_VERSION = "C2-v1"
-C2_FLOAT_FIELDS = ("logp_M1", "logp_M2", "xent_12", "ent_1", "ent_2", "var_1")
-C2_REQUIRED_FIELDS = (
-    "text_sha1",
-    *C2_FLOAT_FIELDS,
-    "rank_M2",
-    "char_offsets",
-    "n_tokens_full",
-    "truncated",
-)
 
 # Toàn bộ đặc trưng trong f_stat đều bất biến theo độ dài văn bản (không chứa num_tokens,
 # num_sentences, char_len hay tổng chưa chia cho L).
@@ -87,16 +84,6 @@ def set_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def load_jsonl(path: Path) -> List[Dict[str, Any]]:
-    rows: List[Dict[str, Any]] = []
-    with Path(path).open("r", encoding="utf-8") as handle:
-        for line in handle:
-            line = line.strip()
-            if line:
-                rows.append(json.loads(line))
-    return rows
-
-
 def atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,10 +105,6 @@ def atomic_torch_save(path: Path, payload: Dict[str, Any]) -> None:
         # Xác nhận đọc lại an toàn bằng weights_only=True ngay sau khi lưu
         torch.load(tmp_file, map_location="cpu", weights_only=True)
         tmp_file.replace(path)
-
-
-def text_sha1(text: str) -> str:
-    return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
 def segment_vi_text(text: str, normalize: bool = False) -> str:
@@ -181,6 +164,50 @@ def chunk_token_ids(
     return [[bos_id, *w, eos_id] for w in windows]
 
 
+def split_sentence_spans(text: str) -> List[List[int]]:
+    """Tách `sentence_char_spans` trực tiếp trên chỉ số gốc của `text` (giữ nguyên `!`, CTA, `\\n\\n`)."""
+    if not text:
+        return []
+    spans: List[List[int]] = []
+    for para_match in re.finditer(r"[^\n]+", text):
+        p_start = para_match.start()
+        para = para_match.group(0)
+        if not para.strip():
+            continue
+        rel_start = 0
+        for m in re.finditer(r"((?:\.\.\.|[.!?])[\"')\]]*)\s+", para):
+            end_punct = m.end(1)
+            next_start = m.end()
+            prefix = para[rel_start:end_punct]
+            if para[m.start(1)] == "." and not para[m.start(1) :].startswith("..."):
+                if ABBREV_PATTERN.search(prefix) or re.search(r"\b[A-ZĐ]\.$", prefix):
+                    continue
+            if next_start < len(para):
+                nxt = para[next_start]
+                if not (nxt.isupper() or nxt.isdigit() or nxt in "\"'-("):
+                    continue
+            s, e = rel_start, end_punct
+            while s < e and para[s].isspace():
+                s += 1
+            while e > s and para[e - 1].isspace():
+                e -= 1
+            if s < e:
+                spans.append([p_start + s, p_start + e])
+            rel_start = next_start
+
+        s, e = rel_start, len(para)
+        while s < e and para[s].isspace():
+            s += 1
+        while e > s and para[e - 1].isspace():
+            e -= 1
+        if s < e:
+            spans.append([p_start + s, p_start + e])
+
+    if not spans:
+        return [[0, len(text)]]
+    return spans
+
+
 def tokenize_to_windows(
     text: str,
     tokenizer: Any,
@@ -191,15 +218,7 @@ def tokenize_to_windows(
 ) -> List[List[int]]:
     """Tách từ `pyvi` -> encode toàn bộ không cắt cụt -> chia cửa sổ trượt cho PhoBERT."""
     seg_text = segment_vi_text(text, normalize=normalize)
-
-    # Tạm tắt cảnh báo độ dài vượt model_max_length vì ta chủ động cắt sliding window ngay sau đó.
-    hf_logger = logging.getLogger("transformers.tokenization_utils_base")
-    prev_level = hf_logger.level
-    hf_logger.setLevel(logging.ERROR)
-    try:
-        encoded = tokenizer(seg_text, add_special_tokens=False, truncation=False)
-    finally:
-        hf_logger.setLevel(prev_level)
+    encoded = tokenizer(seg_text, add_special_tokens=False, truncation=False)
 
     token_ids = encoded["input_ids"]
     bos_id = tokenizer.bos_token_id if tokenizer.bos_token_id is not None else (tokenizer.cls_token_id or 0)
@@ -220,11 +239,9 @@ def tokenize_to_windows(
 
 
 def load_c2_cache(cache_path: Path) -> Tuple[str, Dict[str, Dict[str, Any]]]:
-    """Đọc và kiểm tra header của cache C2-v1 (tương thích `src/features/cache.py` của TV2)."""
+    """Đọc và kiểm tra header của cache C2-v1 (dùng `load_cache` của TV2)."""
     cache_path = Path(cache_path)
-    payload = torch.load(cache_path, map_location="cpu", weights_only=True)
-    if not isinstance(payload, dict):
-        raise ValueError(f"{cache_path}: cache C2 không hợp lệ (không phải dict)")
+    payload = load_cache(cache_path)
     meta = payload.get("meta")
     samples = payload.get("samples")
     if (
@@ -240,50 +257,10 @@ def load_c2_cache(cache_path: Path) -> Tuple[str, Dict[str, Dict[str, Any]]]:
 
 
 def validate_c2_entry(entry: Mapping[str, Any], full_text: str, sample_id: str) -> None:
-    """Kiểm tra tính toàn vẹn một bản ghi cache C2-v1 so với `full_text`."""
-    missing = [k for k in C2_REQUIRED_FIELDS if k not in entry]
-    if missing:
-        raise ValueError(f"Cache sample `{sample_id}` thiếu trường: {missing}")
-
-    expected_sha1 = text_sha1(full_text)
-    if entry["text_sha1"] != expected_sha1:
-        raise ValueError(
-            f"Cache sample `{sample_id}` lệch `text_sha1` (dữ liệu đã thay đổi, cần trích lại cache)"
-        )
-
-    offsets = torch.as_tensor(entry["char_offsets"])
-    if offsets.ndim != 2 or offsets.shape[1] != 2 or offsets.shape[0] == 0:
-        raise ValueError(f"Cache sample `{sample_id}` có `char_offsets` không hợp lệ: {tuple(offsets.shape)}")
-    L = int(offsets.shape[0])
-    if bool(((offsets[:, 0] < 0) | (offsets[:, 0] > offsets[:, 1]) | (offsets[:, 1] > len(full_text))).any()):
-        raise ValueError(f"Cache sample `{sample_id}` có `char_offsets` vượt biên `full_text`")
-
-    for field in C2_FLOAT_FIELDS:
-        t = torch.as_tensor(entry[field])
-        if tuple(t.shape) != (L,):
-            raise ValueError(f"Cache sample `{sample_id}`: `{field}` shape {tuple(t.shape)} != ({L},)")
-        if not bool(torch.isfinite(t.float()).all()):
-            raise ValueError(f"Cache sample `{sample_id}`: `{field}` chứa NaN/Inf")
-
-    rank = torch.as_tensor(entry["rank_M2"])
-    if tuple(rank.shape) != (L,) or bool((rank < 1).any()):
-        raise ValueError(f"Cache sample `{sample_id}`: `rank_M2` không hợp lệ")
-
-
-def token_sentence_index(
-    char_offsets: Sequence[Sequence[int]],
-    sentence_char_spans: Sequence[Sequence[int]],
-) -> List[int]:
-    """Ánh xạ mỗi token vào chỉ số câu chứa ký tự đầu tiên của token (khớp quy ước TV2 & TV4)."""
-    if not sentence_char_spans:
-        raise ValueError("sentence_char_spans không được rỗng")
-    ends: List[int] = []
-    for start, end in sentence_char_spans:
-        if not (0 <= start < end) or (ends and start < ends[-1]):
-            raise ValueError(f"sentence_char_spans không hợp lệ (phải tăng dần, không chồng lấn): {sentence_char_spans}")
-        ends.append(int(end))
-    n_sents = len(ends)
-    return [min(bisect_right(ends, int(tok_start)), n_sents - 1) for tok_start, _ in char_offsets]
+    """Kiểm tra tính toàn vẹn một bản ghi cache C2-v1 so với `full_text` (dùng `validate_entry` của TV2)."""
+    errors = validate_entry(entry, text=full_text)
+    if errors:
+        raise ValueError(f"Cache sample `{sample_id}` không hợp lệ: {'; '.join(errors)}")
 
 
 def extract_doc_stat_features(
@@ -292,42 +269,31 @@ def extract_doc_stat_features(
 ) -> Dict[str, float]:
     """Trích vector thống kê mức bài `f_stat` bất biến theo độ dài (TV3 — Issue #7).
 
-    Mọi đại lượng đều là trung bình theo token/câu, độ lệch chuẩn quần thể (`ddof=0`),
-    hiệu giữa hai nửa, hoặc biên độ biến thiên giữa 2 câu liền kề — tuyệt đối không phụ thuộc độ dài.
+    Dùng lại `doc_stat_features` và `token_sentence_index` của TV2 để tránh lệch công thức.
     """
-    lp1 = torch.as_tensor(entry["logp_M1"], dtype=torch.float64)
-    lp2 = torch.as_tensor(entry["logp_M2"], dtype=torch.float64)
-    xent12 = torch.as_tensor(entry["xent_12"], dtype=torch.float64)
-    ent1 = torch.as_tensor(entry["ent_1"], dtype=torch.float64)
-    ent2 = torch.as_tensor(entry["ent_2"], dtype=torch.float64)
-    var1 = torch.as_tensor(entry["var_1"], dtype=torch.float64)
-    rank2 = torch.as_tensor(entry["rank_M2"], dtype=torch.float64).clamp_min(1.0)
-    offsets = torch.as_tensor(entry["char_offsets"]).tolist()
+    if not sentence_char_spans:
+        raise ValueError("sentence_char_spans không được rỗng")
+    prev_end = -1
+    for start, end in sentence_char_spans:
+        if not (0 <= start < end) or (prev_end != -1 and start < prev_end):
+            raise ValueError(
+                f"sentence_char_spans không hợp lệ (phải tăng dần, không chồng lấn): {sentence_char_spans}"
+            )
+        prev_end = int(end)
 
+    lp2 = torch.as_tensor(entry["logp_M2"], dtype=torch.float64)
     L = int(lp2.numel())
     if L == 0:
         raise ValueError("Cache entry có L = 0 token")
 
-    # 1. VietBinoculars gốc: log PPL_M2 / log X-PPL_{M1,M2} (khớp TV2 raw_binoculars)
-    log_ppl_m2 = float(-lp2.mean().item())
-    log_xppl_12 = float(xent12.mean().clamp_min(EPS).item())
-    binoculars = log_ppl_m2 / log_xppl_12
+    base = doc_stat_features(entry)
 
-    # 2. Fast-DetectGPT chuẩn hóa độ dài: (1/L) sum(logp_M1 - mu_t) / sqrt((1/L) sum var_1)
-    #    với mu_t = -ent_1 (tương đương D / sqrt(L))
-    fd_num = float((lp1 + ent1).mean().item())
-    fd_den = math.sqrt(max(float(var1.mean().item()), EPS))
-    fastdetectgpt_norm = fd_num / fd_den
-
-    # 3-7. Thống kê log_prob (M2) theo câu dùng căn token -> câu
-    sent_indices = token_sentence_index(offsets, sentence_char_spans)
+    sent_indices = token_sentence_index(entry["char_offsets"], sentence_char_spans)
     n_sents = len(sentence_char_spans)
     sent_sums = np.zeros(n_sents, dtype=np.float64)
-    sent_counts = np.zeros(n_sents, dtype=np.int64)
     lp2_np = lp2.numpy()
-    for tok_i, s_idx in enumerate(sent_indices):
-        sent_sums[s_idx] += lp2_np[tok_i]
-        sent_counts[s_idx] += 1
+    np.add.at(sent_sums, sent_indices, lp2_np)
+    sent_counts = np.bincount(sent_indices, minlength=n_sents)
 
     valid_mask = sent_counts > 0
     valid_sent_means = sent_sums[valid_mask] / sent_counts[valid_mask]
@@ -348,27 +314,17 @@ def extract_doc_stat_features(
         sent_logp_m2_max_drop = 0.0
         sent_logp_m2_max_rise = 0.0
 
-    # 8-10. Các đại lượng trung bình theo token (đồng bộ với TV2 doc_stat_features)
-    if L > 1:
-        half_t = L // 2
-        logp_m2_half_diff = float(lp2[:half_t].mean().item() - lp2[half_t:].mean().item())
-    else:
-        logp_m2_half_diff = 0.0
-
-    logrank_m2_mean = float(rank2.log().mean().item())
-    ent_2_mean = float(ent2.mean().item())
-
     feats = {
-        "binoculars": binoculars,
-        "fastdetectgpt_norm": fastdetectgpt_norm,
+        "binoculars": float(base["binoculars"]),
+        "fastdetectgpt_norm": float(base["fastdetectgpt_norm"]),
         "sent_logp_m2_mean": sent_logp_m2_mean,
         "sent_logp_m2_std": sent_logp_m2_std,
         "sent_logp_m2_half_diff": sent_logp_m2_half_diff,
         "sent_logp_m2_max_drop": sent_logp_m2_max_drop,
         "sent_logp_m2_max_rise": sent_logp_m2_max_rise,
-        "logp_m2_half_diff": logp_m2_half_diff,
-        "logrank_m2_mean": logrank_m2_mean,
-        "ent_2_mean": ent_2_mean,
+        "logp_m2_half_diff": float(base["logp_M2_half_diff"]),
+        "logrank_m2_mean": float(base["logrank_mean"]),
+        "ent_2_mean": float(base["ent_2_mean"]),
     }
     for k, v in feats.items():
         if not math.isfinite(v):
@@ -489,10 +445,7 @@ def load_doc_samples(
             if entry is None:
                 raise ValueError(f"{cache_path}: thiếu đặc trưng cho `{sample_id}`")
             validate_c2_entry(entry, full_text, sample_id)
-            spans = row.get("sentence_char_spans")
-            if not spans:
-                sents = split_sentences(full_text) or [full_text]
-                _, spans = build_text_and_spans(sents)
+            spans = row.get("sentence_char_spans") or split_sentence_spans(full_text)
             stat_dict = extract_doc_stat_features(entry, spans)
             stat_vec = stat_dict_to_vector(stat_dict)
 
@@ -554,11 +507,11 @@ def make_collate_fn(pad_token_id: int):
 
         sample_ids = [item["sample_id"] for item in batch]
         labels = None
-        if batch[0]["label"] is not None:
+        if all(item["label"] is not None for item in batch):
             labels = torch.tensor([int(item["label"]) for item in batch], dtype=torch.float32)
 
         stat_features = None
-        if batch[0]["stat_vec"] is not None:
+        if all(item["stat_vec"] is not None for item in batch):
             stat_features = torch.tensor(
                 np.stack([item["stat_vec"] for item in batch], axis=0),
                 dtype=torch.float32,
@@ -644,8 +597,8 @@ class PhoBERTDocEncoder(nn.Module):
         outputs = self.encoder(input_ids=valid_ids, attention_mask=valid_attn)
         hidden = outputs.last_hidden_state  # (N_valid, L, H)
 
-        tok_mask = valid_attn.unsqueeze(-1).to(hidden.dtype)
-        win_valid = (hidden * tok_mask).sum(dim=1) / tok_mask.sum(dim=1).clamp_min(1.0)
+        tok_mask = valid_attn.unsqueeze(-1).float()
+        win_valid = ((hidden.float() * tok_mask).sum(dim=1) / tok_mask.sum(dim=1).clamp_min(1.0)).to(hidden.dtype)
 
         win_embs = hidden.new_zeros((bsz * num_win, self.hidden_size))
         win_embs[flat_mask] = win_valid
@@ -769,17 +722,8 @@ def compute_val_metrics(y_true: Sequence[int], y_score: Sequence[float], val_los
         best_thr = 0.5
     else:
         auroc = float(roc_auc_score(y_t, y_s))
-        # Chọn ngưỡng Youden J trên Val (chỉ để báo cáo tham khảo, TV5 tính ngưỡng chính thức)
-        order = np.argsort(y_s)[::-1]
-        y_sorted = y_t[order]
-        s_sorted = y_s[order]
-        pos_total = max(int((y_t == 1).sum()), 1)
-        neg_total = max(int((y_t == 0).sum()), 1)
-        tp = np.cumsum(y_sorted == 1)
-        fp = np.cumsum(y_sorted == 0)
-        youden = tp / pos_total - fp / neg_total
-        best_idx = int(np.argmax(youden))
-        best_thr = float(s_sorted[best_idx])
+        # Chọn ngưỡng Youden J trên Val (dùng hàm chung của TV2; TV5 tính ngưỡng chính thức)
+        best_thr = float(youden_threshold(y_s, y_t))
 
     preds = (y_s >= best_thr).astype(np.int64)
     macro_f1 = float(f1_score(y_t, preds, average="macro", zero_division=0))
@@ -824,7 +768,7 @@ def evaluate_model(
                 total_loss += float(loss.item()) * len(batch["sample_ids"])
                 total_count += len(batch["sample_ids"])
 
-        probs = torch.sigmoid(logits.float()).cpu().tolist()
+        probs = torch.sigmoid(logits.double()).cpu().tolist()
         if isinstance(probs, float):
             probs = [probs]
         all_ids.extend(batch["sample_ids"])
@@ -855,7 +799,7 @@ def write_c3_predictions(
                     raise ValueError(f"doc_score không hữu hạn cho `{sid}`: {val}")
                 record = {
                     "sample_id": str(sid),
-                    "doc_score": round(val, 6),
+                    "doc_score": val,
                     "sent_probs": None,
                     "b_hat": None,
                 }
@@ -1275,6 +1219,8 @@ class DocClassifierPredictor:
         stat_dim = len(scaler.feature_names) if scaler is not None else len(STAT_FEATURE_NAMES)
         backbone = backbone_override if backbone_override is not None else ckpt["backbone"]
         tokenizer = tokenizer_override if tokenizer_override is not None else AutoTokenizer.from_pretrained(ckpt["backbone"])
+        if hasattr(tokenizer, "model_max_length"):
+            tokenizer.model_max_length = 1_000_000
 
         model = build_doc_model(
             mode=ckpt["mode"],
@@ -1316,10 +1262,8 @@ class DocClassifierPredictor:
         if self.mode == "hybrid":
             if cache_entry is None or self.scaler is None:
                 raise ValueError("Chế độ `hybrid` yêu cầu `cache_entry` và `scaler`")
-            spans = sentence_char_spans
-            if not spans:
-                sents = split_sentences(norm_text) or [norm_text]
-                _, spans = build_text_and_spans(sents)
+            validate_c2_entry(cache_entry, norm_text, sample_id="predict_text")
+            spans = sentence_char_spans or split_sentence_spans(norm_text)
             stat_dict = extract_doc_stat_features(cache_entry, spans)
             stat_norm = self.scaler.transform(stat_dict_to_vector(stat_dict, self.scaler.feature_names))
             stat_tensor = torch.tensor(stat_norm, dtype=torch.float32, device=self.device).unsqueeze(0)
@@ -1333,7 +1277,7 @@ class DocClassifierPredictor:
             attention_mask[0, w_idx, : len(win)] = 1
 
         logit = self.model(input_ids, attention_mask, window_mask, stat_features=stat_tensor)
-        return float(torch.sigmoid(logit.float()).item())
+        return float(torch.sigmoid(logit.double()).item())
 
 
 def predict_from_checkpoint(
@@ -1578,6 +1522,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         parser.error("batch-size, grad-accum và epochs phải >= 1")
 
     tokenizer = AutoTokenizer.from_pretrained(args.backbone)
+    if hasattr(tokenizer, "model_max_length"):
+        tokenizer.model_max_length = 1_000_000
     pad_token_id = int(tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 1)
 
     train_pair, train_samples = load_doc_samples(
