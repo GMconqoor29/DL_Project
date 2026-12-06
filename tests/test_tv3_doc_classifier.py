@@ -39,6 +39,8 @@ from src.models.doc_classifier import (
     text_sha1,
     token_sentence_index,
     train_single_seed,
+    upload_preds_to_hf,
+    validate_c3_files,
     write_c3_predictions,
 )
 
@@ -613,3 +615,162 @@ def test_cli_main_train_and_predict_end_to_end(tmp_path: Path, monkeypatch: pyte
     c3_rows = load_jsonl(preds_dir / "cli_phobert_sample_debug.jsonl")
     assert len(c3_rows) == 20
     assert all(set(r.keys()) == {"sample_id", "doc_score", "sent_probs", "b_hat"} for r in c3_rows)
+
+
+def test_train_resume_skips_completed_seed_and_rejects_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tok = _TinyWordTokenizer()
+    monkeypatch.setattr("src.models.doc_classifier.AutoTokenizer.from_pretrained", lambda *a, **kw: tok)
+    monkeypatch.setattr("src.models.doc_classifier.AutoModel.from_pretrained", lambda *a, **kw: _tiny_encoder())
+
+    out_dir = tmp_path / "resume_weights"
+    base_args = [
+        "train",
+        "--mode",
+        "phobert",
+        "--train",
+        str(SAMPLE_DEBUG),
+        "--val",
+        str(SAMPLE_DEBUG),
+        "--output-dir",
+        str(out_dir),
+        "--backbone",
+        "tiny-cli",
+        "--epochs",
+        "1",
+        "--batch-size",
+        "4",
+        "--grad-accum",
+        "2",
+        "--attn-dim",
+        "16",
+        "--device",
+        "cpu",
+    ]
+    main([*base_args, "--seeds", "42"])
+
+    trained_seeds: List[int] = []
+    orig_train_single_seed = train_single_seed
+
+    def _spy_train_single_seed(**kwargs: Any) -> Dict[str, Any]:
+        trained_seeds.append(int(kwargs["seed"]))
+        return orig_train_single_seed(**kwargs)
+
+    monkeypatch.setattr("src.models.doc_classifier.train_single_seed", _spy_train_single_seed)
+    main([*base_args, "--seeds", "42", "43", "--resume"])
+
+    assert trained_seeds == [43]
+    summary = json.loads((out_dir / "summary_3seeds.json").read_text(encoding="utf-8"))
+    assert summary["seeds"] == [42, 43]
+    assert [r["seed"] for r in summary["runs"]] == [42, 43]
+
+    with pytest.raises(ValueError, match="khác cấu hình hiện tại"):
+        main([
+            "train",
+            "--mode",
+            "phobert",
+            "--train",
+            str(SAMPLE_DEBUG),
+            "--val",
+            str(SAMPLE_DEBUG),
+            "--output-dir",
+            str(out_dir),
+            "--backbone",
+            "different-backbone",
+            "--seeds",
+            "42",
+            "--epochs",
+            "1",
+            "--device",
+            "cpu",
+            "--resume",
+        ])
+
+
+def test_validate_c3_valid_and_invalid_cases(tmp_path: Path) -> None:
+    rows = load_jsonl(SAMPLE_DEBUG)
+    sample_ids = [r["sample_id"] for r in rows]
+    scores = [0.85 if r["doc_label"] == 1 else 0.15 for r in rows]
+
+    preds_dir = tmp_path / "preds"
+    c3_path = write_c3_predictions(preds_dir / "tv3_test_sample_debug.jsonl", sample_ids, scores)
+
+    reports = validate_c3_files(
+        preds_dir=preds_dir,
+        data_files=[SAMPLE_DEBUG],
+        model_prefixes=["tv3_test"],
+    )
+    assert len(reports) == 1
+    assert reports[0]["n_samples"] == len(rows)
+    assert reports[0]["auroc"] == pytest.approx(1.0)
+
+    # 1. Thiếu 1 dòng
+    raw_lines = c3_path.read_text(encoding="utf-8").splitlines()
+    c3_path.write_text("\n".join(raw_lines[:-1]) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="lệch sample_id"):
+        validate_c3_files(preds_dir=preds_dir, data_files=[SAMPLE_DEBUG], model_prefixes=["tv3_test"])
+
+    # 2. Trùng sample_id
+    dup_lines = raw_lines[:-1] + [raw_lines[0]]
+    c3_path.write_text("\n".join(dup_lines) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="trùng sample_id"):
+        validate_c3_files(preds_dir=preds_dir, data_files=[SAMPLE_DEBUG], model_prefixes=["tv3_test"])
+
+    # 3. doc_score ngoài [0, 1]
+    bad_score = json.loads(raw_lines[0])
+    bad_score["doc_score"] = 1.2
+    c3_path.write_text("\n".join([json.dumps(bad_score)] + raw_lines[1:]) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="ngoài \\[0, 1\\]"):
+        validate_c3_files(preds_dir=preds_dir, data_files=[SAMPLE_DEBUG], model_prefixes=["tv3_test"])
+
+    # 4. b_hat khác None
+    bad_bhat = json.loads(raw_lines[0])
+    bad_bhat["b_hat"] = 2
+    c3_path.write_text("\n".join([json.dumps(bad_bhat)] + raw_lines[1:]) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="b_hat=None"):
+        validate_c3_files(preds_dir=preds_dir, data_files=[SAMPLE_DEBUG], model_prefixes=["tv3_test"])
+
+
+def test_upload_preds_filters_patterns_and_uploads_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: Dict[str, List[Dict[str, Any]]] = {"folder": [], "file": []}
+
+    class _DummyHfApi:
+        def __init__(self, token: str | None = None) -> None:
+            self.token = token
+
+        def upload_folder(self, **kwargs: Any) -> None:
+            calls["folder"].append({"token": self.token, **kwargs})
+
+        def upload_file(self, **kwargs: Any) -> None:
+            calls["file"].append({"token": self.token, **kwargs})
+
+    import huggingface_hub
+
+    monkeypatch.setattr(huggingface_hub, "HfApi", _DummyHfApi)
+
+    preds_dir = tmp_path / "preds"
+    preds_dir.mkdir()
+    (preds_dir / "phobert_doc_val.jsonl").write_text("{}\n", encoding="utf-8")
+    (preds_dir / "zs-binoculars-phogpt4b_val.jsonl").write_text("{}\n", encoding="utf-8")
+    report_file = tmp_path / "summary_3seeds.json"
+    report_file.write_text('{"best_seed": 42}\n', encoding="utf-8")
+
+    uploaded = upload_preds_to_hf(
+        preds_dir=preds_dir,
+        patterns=["phobert_doc_val.jsonl"],
+        report_files=[report_file],
+        report_subdir="phobert",
+        repo_id="DLProject05/vi-mixed-ai-detection",
+        token="hf_test_token",
+    )
+
+    assert uploaded == ["preds/phobert_doc_val.jsonl", "reports/tv3/phobert/summary_3seeds.json"]
+    assert len(calls["folder"]) == 1
+    assert calls["folder"][0]["repo_type"] == "dataset"
+    assert calls["folder"][0]["path_in_repo"] == "preds"
+    assert calls["folder"][0]["allow_patterns"] == ["phobert_doc_val.jsonl"]
+    assert len(calls["file"]) == 1
+    assert calls["file"][0]["path_in_repo"] == "reports/tv3/phobert/summary_3seeds.json"

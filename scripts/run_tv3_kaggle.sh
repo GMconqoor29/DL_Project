@@ -9,29 +9,46 @@
 #
 # Biến môi trường tùy chọn:
 #   SEEDS="..."               Danh sách seed (mặc định 42 43 44 cho phobert/hybrid, 42 cho hybrid_lite)
+#   CACHE_PAIR=phogpt4b       Cặp cache cho ablation/hybrid (mặc định phogpt4b; hỗ trợ qwen15b)
 #   EPOCHS=6                  Số epoch tối đa (mặc định 6, early stopping patience=2)
 #   BATCH_SIZE=4              Batch size mỗi bước (mặc định 4; grad-accum=4 => eff batch 16)
 #   GRAD_ACCUM=4              Gradient accumulation steps
+#   GRAD_CHECKPOINTING=0      Đặt =1 để giảm VRAM nếu chạy trên GPU nhỏ
 #   EXPORT_ALL_SPLITS=0       Đặt =1 sau khi chốt siêu tham số trên Val để xuất C3 cả test/calib/stress
-#   FORCE_TRAIN=0             Đặt =1 nếu muốn train lại từ đầu thay vì bỏ qua khi đã có summary_3seeds.json
-#   UPLOAD_HF=0               Đặt =1 (cần HF_TOKEN trong env/.env) để đẩy checkpoint tốt nhất lên HF
+#   FORCE_TRAIN=0             Đặt =1 nếu muốn train lại từ đầu thay vì resume/skip khi đã có kết quả
+#   UPLOAD_HF=0               Đặt =1 (cần HF_TOKEN) để đẩy checkpoint tốt nhất lên HF Model Repo
+#   UPLOAD_PREDS=0            Đặt =1 (cần HF_TOKEN) để đẩy file C3 & báo cáo lên HF Dataset Repo
+#   ARCHIVE_OUTPUTS=0         Đặt =1 để nén file C3 & báo cáo ra outputs/tv3_<stage>_results.tar.gz
 
 set -euo pipefail
 
 STAGE="${1:-phobert}"
 SEEDS="${SEEDS:-}"
+CACHE_PAIR="${CACHE_PAIR:-phogpt4b}"
 EPOCHS="${EPOCHS:-6}"
 BATCH_SIZE="${BATCH_SIZE:-4}"
 GRAD_ACCUM="${GRAD_ACCUM:-4}"
+GRAD_CHECKPOINTING="${GRAD_CHECKPOINTING:-0}"
 EXPORT_ALL_SPLITS="${EXPORT_ALL_SPLITS:-0}"
 FORCE_TRAIN="${FORCE_TRAIN:-0}"
 UPLOAD_HF="${UPLOAD_HF:-0}"
+UPLOAD_PREDS="${UPLOAD_PREDS:-0}"
+ARCHIVE_OUTPUTS="${ARCHIVE_OUTPUTS:-0}"
 
 DATA_DIR="${DATA_DIR:-data}"
 WEIGHTS_DIR="${WEIGHTS_DIR:-weights}"
 PREDS_DIR="${PREDS_DIR:-preds}"
+OUTPUT_ARCHIVE_DIR="${OUTPUT_ARCHIVE_DIR:-outputs}"
 
 export TOKENIZERS_PARALLELISM=false
+
+TRAIN_EXTRA_ARGS=()
+if [[ "${GRAD_CHECKPOINTING}" == "1" ]]; then
+  TRAIN_EXTRA_ARGS+=(--grad-checkpointing)
+fi
+if [[ "${FORCE_TRAIN}" != "1" ]]; then
+  TRAIN_EXTRA_ARGS+=(--resume)
+fi
 
 SPLITS=(
   "${DATA_DIR}/processed/val.jsonl"
@@ -47,16 +64,25 @@ if [[ "${EXPORT_ALL_SPLITS}" == "1" ]]; then
   )
 fi
 
+EXISTING_SPLITS=()
+for data_file in "${SPLITS[@]}"; do
+  if [[ -f "${data_file}" ]]; then
+    EXISTING_SPLITS+=("${data_file}")
+  else
+    echo "[WARN] Không thấy file split: ${data_file}"
+  fi
+done
+if (( ${#EXISTING_SPLITS[@]} == 0 )); then
+  echo "[ERROR] Không tìm thấy file dữ liệu nào trong SPLITS" >&2
+  exit 1
+fi
+
 export_splits_for_model() {
   local ckpt="$1"
   local model_name="$2"
   local cache_root="${3:-}"
 
-  for data_file in "${SPLITS[@]}"; do
-    if [[ ! -f "${data_file}" ]]; then
-      echo "[WARN] Bỏ qua (không thấy file): ${data_file}"
-      continue
-    fi
+  for data_file in "${EXISTING_SPLITS[@]}"; do
     local stem
     stem="$(basename "${data_file}" .jsonl)"
     local cmd=(
@@ -82,10 +108,7 @@ export_splits_for_model() {
 copy_best_seed_splits() {
   local src_model="$1"
   local dst_model="$2"
-  for data_file in "${SPLITS[@]}"; do
-    if [[ ! -f "${data_file}" ]]; then
-      continue
-    fi
+  for data_file in "${EXISTING_SPLITS[@]}"; do
     local stem
     stem="$(basename "${data_file}" .jsonl)"
     local src_file="${PREDS_DIR}/${src_model}_${stem}.jsonl"
@@ -104,6 +127,63 @@ read_best_seed() {
   python -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8'))['best_seed'])" "${summary_json}"
 }
 
+build_exact_c3_patterns() {
+  local -n _out_patterns=$1
+  shift
+  _out_patterns=()
+  for model_name in "$@"; do
+    for data_file in "${EXISTING_SPLITS[@]}"; do
+      local stem
+      stem="$(basename "${data_file}" .jsonl)"
+      if [[ -f "${PREDS_DIR}/${model_name}_${stem}.jsonl" ]]; then
+        _out_patterns+=("${model_name}_${stem}.jsonl")
+      fi
+    done
+  done
+}
+
+finalize_stage_outputs() {
+  local stage_tag="$1"
+  local report_file="$2"
+  shift 2
+  local models=("$@")
+
+  python -m src.models.doc_classifier validate-c3 \
+    --preds-dir "${PREDS_DIR}" \
+    --data-files "${EXISTING_SPLITS[@]}" \
+    --models "${models[@]}"
+
+  local patterns=()
+  build_exact_c3_patterns patterns "${models[@]}"
+
+  if [[ "${UPLOAD_PREDS}" == "1" ]]; then
+    local up_cmd=(
+      python -m src.models.doc_classifier upload-preds
+      --preds-dir "${PREDS_DIR}"
+      --patterns "${patterns[@]}"
+      --report-subdir "${stage_tag}"
+    )
+    if [[ -f "${report_file}" ]]; then
+      up_cmd+=(--report-files "${report_file}")
+    fi
+    "${up_cmd[@]}"
+  fi
+
+  if [[ "${ARCHIVE_OUTPUTS}" == "1" ]]; then
+    mkdir -p "${OUTPUT_ARCHIVE_DIR}"
+    local archive_path="${OUTPUT_ARCHIVE_DIR}/tv3_${stage_tag}_results.tar.gz"
+    local tar_inputs=()
+    for pat in "${patterns[@]}"; do
+      tar_inputs+=("${PREDS_DIR}/${pat}")
+    done
+    if [[ -f "${report_file}" ]]; then
+      tar_inputs+=("${report_file}")
+    fi
+    tar -czf "${archive_path}" "${tar_inputs[@]}"
+    echo "Đã nén kết quả stage ${stage_tag} -> ${archive_path}"
+  fi
+}
+
 case "${STAGE}" in
   phobert)
     OUT="${WEIGHTS_DIR}/phobert_doc"
@@ -119,13 +199,16 @@ case "${STAGE}" in
         --epochs "${EPOCHS}" \
         --batch-size "${BATCH_SIZE}" \
         --grad-accum "${GRAD_ACCUM}" \
-        --fp16
+        --fp16 \
+        "${TRAIN_EXTRA_ARGS[@]}"
     else
       echo "[SKIP] Đã có ${OUT}/summary_3seeds.json (đặt FORCE_TRAIN=1 để train lại)"
     fi
 
+    STAGE_MODELS=("phobert_doc")
     for s in ${RUN_SEEDS}; do
       export_splits_for_model "${OUT}/seed_${s}/best_model.pt" "phobert_doc_seed${s}" ""
+      STAGE_MODELS+=("phobert_doc_seed${s}")
     done
 
     BEST_SEED="$(read_best_seed "${OUT}/summary_3seeds.json")"
@@ -140,10 +223,12 @@ case "${STAGE}" in
         --local-dir "${OUT}/seed_${BEST_SEED}" \
         --path-in-repo "phobert_doc"
     fi
+
+    finalize_stage_outputs "phobert" "${OUT}/summary_3seeds.json" "${STAGE_MODELS[@]}"
     ;;
 
   ablation)
-    PAIR="${CACHE_PAIR:-phogpt4b}"
+    PAIR="${CACHE_PAIR}"
     CACHE_ROOT="${DATA_DIR}/features_cache/${PAIR}"
     OUT="${WEIGHTS_DIR}/ablation_stat_${PAIR}"
 
@@ -161,11 +246,15 @@ case "${STAGE}" in
 
     export_splits_for_model "${OUT}/logreg_model.json" "stat_logreg_${PAIR}" "${CACHE_ROOT}"
     export_splits_for_model "${OUT}/lgbm_meta.json" "stat_lgbm_${PAIR}" "${CACHE_ROOT}"
+
+    finalize_stage_outputs "ablation_${PAIR}" "${OUT}/ablation_val_metrics.json" \
+      "stat_logreg_${PAIR}" "stat_lgbm_${PAIR}"
     ;;
 
   hybrid)
-    CACHE_ROOT="${DATA_DIR}/features_cache/phogpt4b"
-    OUT="${WEIGHTS_DIR}/hybrid_phogpt4b"
+    PAIR="${CACHE_PAIR}"
+    CACHE_ROOT="${DATA_DIR}/features_cache/${PAIR}"
+    OUT="${WEIGHTS_DIR}/hybrid_${PAIR}"
     RUN_SEEDS="${SEEDS:-42 43 44}"
     if [[ "${FORCE_TRAIN}" == "1" || ! -f "${OUT}/summary_3seeds.json" ]]; then
       # shellcheck disable=SC2086
@@ -180,13 +269,16 @@ case "${STAGE}" in
         --epochs "${EPOCHS}" \
         --batch-size "${BATCH_SIZE}" \
         --grad-accum "${GRAD_ACCUM}" \
-        --fp16
+        --fp16 \
+        "${TRAIN_EXTRA_ARGS[@]}"
     else
       echo "[SKIP] Đã có ${OUT}/summary_3seeds.json (đặt FORCE_TRAIN=1 để train lại)"
     fi
 
+    STAGE_MODELS=("hybrid")
     for s in ${RUN_SEEDS}; do
       export_splits_for_model "${OUT}/seed_${s}/best_model.pt" "hybrid_seed${s}" "${CACHE_ROOT}"
+      STAGE_MODELS+=("hybrid_seed${s}")
     done
 
     BEST_SEED="$(read_best_seed "${OUT}/summary_3seeds.json")"
@@ -199,8 +291,10 @@ case "${STAGE}" in
     if [[ "${UPLOAD_HF}" == "1" ]]; then
       python -m src.models.doc_classifier upload-weights \
         --local-dir "${OUT}/seed_${BEST_SEED}" \
-        --path-in-repo "hybrid_phogpt4b"
+        --path-in-repo "hybrid_${PAIR}"
     fi
+
+    finalize_stage_outputs "hybrid_${PAIR}" "${OUT}/summary_3seeds.json" "${STAGE_MODELS[@]}"
     ;;
 
   hybrid_lite)
@@ -220,7 +314,8 @@ case "${STAGE}" in
         --epochs "${EPOCHS}" \
         --batch-size "${BATCH_SIZE}" \
         --grad-accum "${GRAD_ACCUM}" \
-        --fp16
+        --fp16 \
+        "${TRAIN_EXTRA_ARGS[@]}"
     else
       echo "[SKIP] Đã có ${OUT}/summary_3seeds.json (đặt FORCE_TRAIN=1 để train lại)"
     fi
@@ -233,6 +328,8 @@ case "${STAGE}" in
         --local-dir "${OUT}/seed_${BEST_SEED}" \
         --path-in-repo "hybrid_lite_qwen05b"
     fi
+
+    finalize_stage_outputs "hybrid_lite" "${OUT}/summary_3seeds.json" "hybrid_lite"
     ;;
 
   *)
