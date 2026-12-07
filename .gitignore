@@ -3,6 +3,7 @@
 .env
 __pycache__/
 *.py[cod]
+.vscode/
 
 # Tài liệu nháp / bài báo PDF tham khảo local
 *.pdf
