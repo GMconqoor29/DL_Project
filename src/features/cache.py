@@ -79,6 +79,8 @@ def validate_entry(entry: Mapping[str, Any], text: Optional[str] = None) -> List
             errors.append(f"thiếu trường `{k}`")
     if errors:
         return errors
+    if entry["logp_M1"].ndim != 1:
+        return ["`logp_M1` phải là tensor 1 chiều"]
     L = int(entry["logp_M1"].shape[0])
     for k in FLOAT_FIELDS:
         t = entry[k]
@@ -98,13 +100,13 @@ def validate_entry(entry: Mapping[str, Any], text: Optional[str] = None) -> List
     off = entry["char_offsets"]
     if off.dtype != torch.int32 or tuple(off.shape) != (L, 2):
         errors.append(f"`char_offsets` phải là int32 ({L}, 2)")
-    elif L and bool((off[:, 1] < off[:, 0]).any()):
-        errors.append("`char_offsets` có end < start")
-    if text is not None:
-        if entry["text_sha1"] != text_sha1(text):
-            errors.append("`text_sha1` không khớp full_text")
-        if L and int(off[:, 1].max()) > len(text):
+    elif L:
+        if bool(((off[:, 0] < 0) | (off[:, 1] < off[:, 0])).any()):
+            errors.append("`char_offsets` phải có 0 <= start <= end")
+        if text is not None and int(off[:, 1].max()) > len(text):
             errors.append("`char_offsets` vượt độ dài full_text")
+    if text is not None and entry["text_sha1"] != text_sha1(text):
+        errors.append("`text_sha1` không khớp full_text")
     return errors
 
 

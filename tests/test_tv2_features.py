@@ -82,6 +82,9 @@ def test_cache_roundtrip_and_validation(tmp_path):
     e = make_entry(text, feats, offsets, n_tokens_full=4, truncated=False)
     assert validate_entry(e, text) == []
     assert validate_entry(e, text + "x") != []  # sha1 sai
+    assert validate_entry(dict(e, logp_M1=e["logp_M1"][0]), text)
+    assert validate_entry(dict(e, char_offsets=e["char_offsets"].flatten()), text)
+    assert validate_entry(dict(e, char_offsets=e["char_offsets"] - 1), text)
     save_cache(tmp_path / "x.pt", {"id1": e}, {"pair": "t"})
     back = load_cache(tmp_path / "x.pt")
     assert back["meta"]["contract"] == "C2-v1"
