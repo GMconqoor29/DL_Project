@@ -7,9 +7,7 @@ Requires PyTorch. Run from the repository root with
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-from bisect import bisect_right
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import NamedTuple
@@ -20,24 +18,9 @@ from torch.nn import functional as F
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence, pad_sequence
 from torch.utils.data import DataLoader
 
-from src.data.probes import load_jsonl
+from src.features.cache import CONTRACT_VERSION, TOKEN_FIELDS, load_cache, token_sentence_index, validate_entry
+from src.features.io_utils import load_jsonl
 from src.models.smoothing import moving_average, step_decode, threshold_decode
-
-
-TOKEN_FIELDS = ("logp_M1", "logp_M2", "xent_12", "ent_1", "ent_2", "var_1", "rank_M2")
-
-
-def token_sentence_index(char_offsets, sentence_char_spans) -> list[int]:
-    """Map tokens using their start offsets, following TV2's C2-v1 rules."""
-    if not sentence_char_spans:
-        raise ValueError("At least one sentence span is required")
-    ends = []
-    for start, end in sentence_char_spans:
-        if not (0 <= start < end) or (ends and start < ends[-1]):
-            raise ValueError("Sentence spans must be nonempty, sorted and disjoint")
-        ends.append(end)
-    # A token starting in a gap belongs to the next sentence, or the last at EOF.
-    return [min(bisect_right(ends, start), len(ends) - 1) for start, _ in char_offsets]
 
 
 class Example(NamedTuple):
@@ -48,11 +31,11 @@ class Example(NamedTuple):
 
 
 def load_examples(data_path: Path, cache_path: Path, split: str | None = None):
-    cache = torch.load(cache_path, map_location="cpu", weights_only=True)
-    meta = cache.get("meta") if isinstance(cache, dict) else None
-    if (not isinstance(meta, dict) or meta.get("contract") != "C2-v1"
+    cache = load_cache(cache_path)
+    meta = cache.get("meta")
+    if (not isinstance(meta, dict) or meta.get("contract") != CONTRACT_VERSION
             or not meta.get("pair") or not isinstance(cache.get("samples"), dict)):
-        raise ValueError(f"{cache_path}: expected a C2-v1 cache with a model pair and samples")
+        raise ValueError(f"{cache_path}: expected a {CONTRACT_VERSION} cache with a model pair and samples")
 
     examples = []
     seen = set()
@@ -64,25 +47,22 @@ def load_examples(data_path: Path, cache_path: Path, split: str | None = None):
             raise ValueError(f"{data_path}: duplicate sample_id {sample_id}")
         seen.add(sample_id)
         entry = cache["samples"].get(sample_id)
-        if entry is None or entry["text_sha1"] != hashlib.sha1(row["full_text"].encode("utf-8")).hexdigest():
-            raise ValueError(f"{cache_path}: missing or stale features for {sample_id}")
-        offsets = entry["char_offsets"]
-        if (offsets.ndim != 2 or offsets.shape[1] != 2 or not len(offsets)
-                or ((offsets[:, 0] < 0) | (offsets[:, 0] > offsets[:, 1])
-                    | (offsets[:, 1] > len(row["full_text"]))).any()):
-            raise ValueError(f"{cache_path}: invalid token offsets for {sample_id}")
+        if entry is None:
+            raise ValueError(f"{cache_path}: missing features for {sample_id}")
+        errors = validate_entry(entry, row["full_text"])
+        if errors:
+            raise ValueError(f"{cache_path}: invalid features for {sample_id}: {', '.join(errors)}")
         columns = [entry[field].float() for field in TOKEN_FIELDS]
-        if any(column.shape != (len(offsets),) for column in columns) or (columns[-1] < 1).any():
-            raise ValueError(f"{cache_path}: invalid feature shape or rank for {sample_id}")
         columns[-1] = columns[-1].log()
         features = torch.stack(columns, dim=1)
-        if not features.isfinite().all():
-            raise ValueError(f"{cache_path}: non-finite features for {sample_id}")
         spans = row["sentence_char_spans"]
+        if not spans or any(not 0 <= start < end or (i > 0 and start < spans[i - 1][1])
+                            for i, (start, end) in enumerate(spans)):
+            raise ValueError(f"{data_path}: invalid sentence spans for {sample_id}")
         labels = torch.tensor(row["sentence_labels"], dtype=torch.float32)
         if labels.shape != (len(spans),) or not ((labels == 0) | (labels == 1)).all():
             raise ValueError(f"{data_path}: invalid sentence labels for {sample_id}")
-        indices = torch.tensor(token_sentence_index(offsets.tolist(), spans), dtype=torch.long)
+        indices = torch.from_numpy(token_sentence_index(entry["char_offsets"], spans))
         examples.append(Example(sample_id, features, indices, labels))
 
     if not examples:

@@ -1,4 +1,3 @@
-import hashlib
 import itertools
 import math
 import os
@@ -11,8 +10,9 @@ from tempfile import TemporaryDirectory
 
 import torch
 
-from src.data.probes import load_jsonl
-from src.models.boundary_seqxgpt import Example, SeqXGPTBoundary, collate_examples, load_examples, token_sentence_index
+from src.features.cache import make_entry, save_cache, token_sentence_index
+from src.features.io_utils import load_jsonl
+from src.models.boundary_seqxgpt import Example, SeqXGPTBoundary, collate_examples, load_examples
 from src.models.smoothing import moving_average, step_decode, threshold_decode
 
 
@@ -42,7 +42,7 @@ class DecodingTest(unittest.TestCase):
 
 class AlignmentTest(unittest.TestCase):
     def test_crossing_and_separator_tokens(self):
-        self.assertEqual(token_sentence_index([(2, 7), (4, 6), (5, 7), (9, 10)], [(0, 4), (5, 9)]), [0, 1, 1, 1])
+        self.assertEqual(token_sentence_index([(2, 7), (4, 6), (5, 7), (9, 10)], [(0, 4), (5, 9)]).tolist(), [0, 1, 1, 1])
 
     def test_all_debug_sentence_spans(self):
         rows = load_jsonl(DEBUG_DATA)
@@ -55,7 +55,7 @@ class AlignmentTest(unittest.TestCase):
                     for token in re.finditer(r"\S+", sentence):
                         offsets.append((start + token.start(), start + token.end()))
                         expected.append(j)
-                self.assertEqual(token_sentence_index(offsets, row["sentence_char_spans"]), expected)
+                self.assertEqual(token_sentence_index(offsets, row["sentence_char_spans"]).tolist(), expected)
 
     def test_batch_padding_and_truncated_tail(self):
         model = SeqXGPTBoundary((torch.full((7,), 2.0), torch.ones(7))).eval()
@@ -81,11 +81,7 @@ class BoundaryCLITest(unittest.TestCase):
             n = len(spans)
             logp = torch.full((n,), -1 if row["split"] == "train" else -20, dtype=torch.float16)
             logp[0] = -10000
-            entries[row["sample_id"]] = dict(
-                text_sha1=hashlib.sha1(row["full_text"].encode("utf-8")).hexdigest(),
-                char_offsets=torch.tensor(spans, dtype=torch.int32),
-                n_tokens_full=n,
-                truncated=False,
+            features = dict(
                 logp_M1=logp,
                 logp_M2=logp,
                 xent_12=torch.full_like(logp, 200),
@@ -94,11 +90,12 @@ class BoundaryCLITest(unittest.TestCase):
                 var_1=torch.full_like(logp, 500),
                 rank_M2=torch.ones(n, dtype=torch.int32),
             )
+            entries[row["sample_id"]] = make_entry(row["full_text"], features, spans, n, truncated=False)
 
         with TemporaryDirectory() as directory:
             out = Path(directory)
             cache, checkpoint = out / "sample_debug.pt", out / "seqxgpt.pt"
-            torch.save({"meta": {"contract": "C2-v1", "pair": "fake"}, "samples": entries}, cache)
+            save_cache(cache, entries, {"pair": "fake"})
             with self.assertRaises(FileNotFoundError):
                 load_examples(out / "missing.jsonl", cache)
             cli = [sys.executable, "-m", "src.models.boundary_seqxgpt"]
