@@ -1,0 +1,63 @@
+{
+  "total_samples": 40,
+  "by_generator": {
+    "Qwen/Qwen2.5-7B": {
+      "pass_natural_mean_pct": 62.5,
+      "pass_natural_consensus_pct": 60.0,
+      "pass_vietnamese_mean_pct": 85.0,
+      "pass_vietnamese_consensus_pct": 85.0,
+      "pass_no_repeat_mean_pct": 90.0,
+      "pass_no_repeat_consensus_pct": 80.0,
+      "pass_on_topic_mean_pct": 85.0,
+      "pass_on_topic_consensus_pct": 75.0,
+      "all_pass_mean_pct": 40.0,
+      "all_pass_consensus_pct": 35.0,
+      "strict_error_rate_pct": 65.0
+    },
+    "meta-llama/Llama-3.1-8B": {
+      "pass_natural_mean_pct": 50.0,
+      "pass_natural_consensus_pct": 50.0,
+      "pass_vietnamese_mean_pct": 85.0,
+      "pass_vietnamese_consensus_pct": 85.0,
+      "pass_no_repeat_mean_pct": 87.5,
+      "pass_no_repeat_consensus_pct": 80.0,
+      "pass_on_topic_mean_pct": 72.5,
+      "pass_on_topic_consensus_pct": 60.0,
+      "all_pass_mean_pct": 37.5,
+      "all_pass_consensus_pct": 35.0,
+      "strict_error_rate_pct": 65.0
+    }
+  },
+  "agreement": {
+    "pass_natural": {
+      "label": "Tự nhiên",
+      "percent_agreement": 97.5,
+      "cohen_kappa": 0.9492,
+      "gwet_ac1": 0.9508
+    },
+    "pass_vietnamese": {
+      "label": "Đúng tiếng Việt",
+      "percent_agreement": 100.0,
+      "cohen_kappa": 1.0,
+      "gwet_ac1": 1.0
+    },
+    "pass_no_repeat": {
+      "label": "Không lặp",
+      "percent_agreement": 82.5,
+      "cohen_kappa": 0.186,
+      "gwet_ac1": 0.7813
+    },
+    "pass_on_topic": {
+      "label": "Không lạc đề",
+      "percent_agreement": 77.5,
+      "cohen_kappa": 0.375,
+      "gwet_ac1": 0.6618
+    },
+    "all_pass": {
+      "label": "Đạt cả 4 tiêu chí",
+      "percent_agreement": 92.5,
+      "cohen_kappa": 0.8421,
+      "gwet_ac1": 0.8572
+    }
+  }
+}

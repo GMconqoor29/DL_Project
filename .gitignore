@@ -20,7 +20,11 @@ data/calib/
 data/stress_test/
 data/features_cache/
 preds/
-data/qc/
+data/qc/*
+!data/qc/qc_report.json
+!data/qc/qc_40_answer_key.json
+!data/qc/qc_40_rater1_adjudicated_mark.csv
+!data/qc/qc_40_rater2_mark.csv
 !data/sample_debug.jsonl
 
 # Trọng số mô hình
