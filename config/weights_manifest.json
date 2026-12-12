@@ -1,0 +1,40 @@
+{
+  "repo_id": "DLProject05/vi-mixed-ai-weights",
+  "artifacts": {
+    "phobert_doc": {
+      "description": "PhoBERT Doc cho Fast",
+      "path": "phobert_doc/best_model.pt",
+      "revision": "15a841e0141134efb84090794f3d378b7d827b4e"
+    },
+    "phobert_boundary": {
+      "description": "PhoBERT Boundary cho Fast",
+      "path": null,
+      "revision": null
+    },
+    "hybrid_lite": {
+      "description": "Hybrid Lite cho Lite",
+      "path": "hybrid_lite_qwen05b/best_model.pt",
+      "revision": "15a841e0141134efb84090794f3d378b7d827b4e"
+    },
+    "seqxgpt_lite": {
+      "description": "SeqXGPT Lite Qwen seed 42",
+      "path": "seqxgpt_lite_qwen05b/best_model.pt",
+      "revision": "15a841e0141134efb84090794f3d378b7d827b4e"
+    },
+    "hybrid": {
+      "description": "Hybrid cho Full",
+      "path": "hybrid_phogpt4b/best_model.pt",
+      "revision": "15a841e0141134efb84090794f3d378b7d827b4e"
+    },
+    "seqxgpt_phogpt": {
+      "description": "SeqXGPT PhoGPT seed 44",
+      "path": "seqxgpt_phogpt4b/best_model.pt",
+      "revision": "15a841e0141134efb84090794f3d378b7d827b4e"
+    }
+  },
+  "modes": {
+    "fast": ["phobert_doc", "phobert_boundary"],
+    "lite": ["hybrid_lite", "seqxgpt_lite"],
+    "full": ["hybrid", "seqxgpt_phogpt"]
+  }
+}

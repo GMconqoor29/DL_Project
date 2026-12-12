@@ -1,0 +1,13 @@
+FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
+
+WORKDIR /app
+COPY requirements-full.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-full.txt
+COPY app/ app/
+COPY src/ src/
+COPY config/ config/
+COPY scripts/download_weights.py scripts/download_full_resources.py scripts/entrypoint.sh scripts/
+COPY data/sample_debug.jsonl data/sample_debug.jsonl
+ENV GRADIO_SERVER_NAME=0.0.0.0
+EXPOSE 7860
+ENTRYPOINT ["/bin/sh", "/app/scripts/entrypoint.sh"]

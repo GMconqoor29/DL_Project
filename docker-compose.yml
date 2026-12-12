@@ -1,0 +1,48 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      TV6_MODE: ${TV6_MODE:-fast}
+      TV6_CHECKPOINT_CACHE: /app/checkpoints
+      HF_HOME: /app/weights/hf
+      HF_HUB_CACHE: /app/weights/hf
+      GRADIO_SERVER_NAME: 0.0.0.0
+    ports:
+      - "7860:7860"
+    volumes:
+      - tv6_checkpoints:/app/checkpoints
+      - tv6_hf_cache:/app/weights/hf
+    restart: "no"
+
+  web-gpu:
+    profiles: [gpu]
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      TV6_MODE: full
+      TV6_CHECKPOINT_CACHE: /app/checkpoints
+      HF_HOME: /app/weights/hf
+      HF_HUB_CACHE: /app/weights/hf
+      GRADIO_SERVER_NAME: 0.0.0.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    ports:
+      - "7861:7860"
+    volumes:
+      - tv6_checkpoints:/app/checkpoints
+      - tv6_hf_cache:/app/weights/hf
+    restart: "no"
+
+volumes:
+  tv6_checkpoints:
+  tv6_hf_cache:

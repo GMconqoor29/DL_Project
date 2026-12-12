@@ -1,0 +1,14 @@
+# GPU image/environment: install a CUDA build of torch before this file.
+# Gradio 5 and Hub 0.36 satisfy PhoGPT's Transformers 4.47.1 dependency range.
+gradio==5.49.1
+huggingface_hub==0.36.0
+torch==2.6.0
+transformers==4.47.1
+accelerate==1.1.1
+pyvi==0.1.1
+scikit-learn==1.5.2
+numpy==1.26.4
+einops==0.8.0
+sentencepiece==0.2.0
+safetensors==0.4.5
+PyYAML==6.0.2
