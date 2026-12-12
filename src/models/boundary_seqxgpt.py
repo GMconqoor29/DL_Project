@@ -30,6 +30,13 @@ class Example(NamedTuple):
     labels: Tensor
 
 
+def token_features_from_entry(entry) -> Tensor:
+    """Build the exact seven input columns used by SeqXGPT training."""
+    columns = [entry[field].float() for field in TOKEN_FIELDS]
+    columns[-1] = columns[-1].log()
+    return torch.stack(columns, dim=1)
+
+
 def load_examples(data_path: Path, cache_path: Path, split: str | None = None):
     cache = load_cache(cache_path)
     meta = cache.get("meta")
@@ -52,9 +59,7 @@ def load_examples(data_path: Path, cache_path: Path, split: str | None = None):
         errors = validate_entry(entry, row["full_text"])
         if errors:
             raise ValueError(f"{cache_path}: invalid features for {sample_id}: {', '.join(errors)}")
-        columns = [entry[field].float() for field in TOKEN_FIELDS]
-        columns[-1] = columns[-1].log()
-        features = torch.stack(columns, dim=1)
+        features = token_features_from_entry(entry)
         spans = row["sentence_char_spans"]
         if not spans or any(not 0 <= start < end or (i > 0 and start < spans[i - 1][1])
                             for i, (start, end) in enumerate(spans)):

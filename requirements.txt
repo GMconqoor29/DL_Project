@@ -1,4 +1,14 @@
-huggingface_hub>=2.0.0
-pyarrow>=18.0.0
-tqdm>=4.66.0
-PyYAML>=6.0
+# Shared training-compatible environment (TV2/TV3 use Transformers 4.47.1).
+# Docker CPU uses requirements-lite.txt in its own image to keep Lite isolated.
+torch==2.6.0
+transformers==4.47.1
+huggingface_hub==0.36.0
+accelerate==1.1.1
+gradio==5.49.1
+pyvi==0.1.1
+scikit-learn==1.5.2
+numpy==1.26.4
+psutil==6.1.1
+pyarrow==18.1.0
+tqdm==4.67.1
+PyYAML==6.0.2
