@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giải thích dự án phát hiện văn bản AI</title>
+<meta name="claude:search" content="Trang giải thích bằng tiếng Việt cho người mới về một dự án học sâu phát hiện văn bản tiếng Việt do AI viết và văn bản lai người–AI. Có ví dụ tương tác kéo ranh giới giữa câu người viết và câu AI viết, các bảng kết quả dạng thanh, tiến độ từng thành viên và từ điển thuật ngữ có ô tìm kiếm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1513);--ink:light-dark(#14201d,#e8efec);--mut:light-dark(#4f5f5a,#a9b8b3);--line:light-dark(#dfe6e3,#26332f);--card:light-dark(#f3f7f5,#17211e);--hero:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--hum:light-dark(#d9efe6,#123c32);--ai:light-dark(#ffe0da,#4a2019);--acc:light-dark(#00463c,#bfe89a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px);color:#fff}
+h2{font-size:clamp(26px,3.4vw,36px);margin-top:.2em}
+h3{font-size:19px;margin-top:1.2em}
+p,li{max-width:70ch}
+a{color:var(--acc)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em;background:var(--card);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--hero);color:var(--lime);padding:40px 0 36px}
+header .lead{font-size:18px;color:var(--lime);max-width:62ch}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.demo{background:#0b5a4d;border-radius:14px;padding:18px;color:#fff}
+.demo .doc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.s{padding:6px 9px;border-radius:7px;font-size:14.5px;line-height:1.4;background:#e6f5c8;color:#14201d;cursor:pointer;transition:background .2s}
+.s.ai{background:var(--coral);color:#1b0b07}
+.demo label{font-size:14px;color:var(--lime)}
+input[type=range]{width:100%;height:44px;accent-color:var(--coral)}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:14px}
+.verdict div{background:#00463c;border-radius:8px;padding:8px 10px}
+.verdict b{display:block;font-size:20px;color:#fff}
+.legend{font-size:13.5px;color:var(--lime);margin-top:8px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+@media(max-width:900px){nav{position:static}}
+nav .scroll{display:flex;gap:6px;padding:8px 0;white-space:nowrap}
+nav a{padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14.5px}
+nav a:hover,nav a:focus-visible{background:var(--card);outline:2px solid var(--acc)}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--card);border-radius:12px;padding:16px 18px}
+.card h3{margin-top:0}
+.big{font:700 34px/1 "Inter Tight",sans-serif;color:var(--acc)}
+.steps{counter-reset:st;display:grid;gap:10px;padding:0;list-style:none}
+.steps li{counter-increment:st;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;max-width:none}
+.steps li::before{content:counter(st);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--hero);color:var(--lime);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut)}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14.5px}
+.bar .t{background:var(--card);border-radius:5px;height:20px;position:relative;overflow:hidden}
+.bar .f{position:absolute;inset:0 auto 0 0;background:var(--hero);border-radius:5px}
+:root[data-theme=dark] .bar .f{background:#4f9c84}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bar .f{background:#4f9c84}}
+.bar .f.hot{background:var(--coral)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.chance{position:absolute;top:0;bottom:0;left:50%;border-left:2px dashed var(--mut)}
+.note{font-size:14px;color:var(--mut)}
+.ok{color:light-dark(#0a6b3d,#8fdcae);font-weight:600}.wait{color:light-dark(#b8430f,#ffb199);font-weight:600}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600}
+.pill.ok{background:light-dark(#d7f2e2,#173d2a)}.pill.wait{background:light-dark(#ffe6dc,#46231a)}
+.callout{border-left:4px solid var(--coral);background:var(--card);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0;max-width:80ch}
+#q{width:100%;max-width:480px;font-size:16px;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+#q:focus-visible{outline:2px solid var(--acc)}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:16px}
+.gl div{background:var(--card);border-radius:10px;padding:12px 14px}
+.gl b{display:block;font-size:16px;color:var(--acc)}
+.gl i{font-style:normal;font-size:13px;color:var(--mut)}
+.gl p{margin:.35em 0 0;font-size:15px}
+footer{padding:30px 0;color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.6em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header>
+ <div class="wrap hero">
+  <div>
+   <h1>Máy có đoán được câu nào do AI viết không?</h1>
+   <p class="lead">Dự án của nhóm 6 người: dạy máy tính nhận ra một bài viết tiếng Việt là do <b>người</b> viết, do <b>AI</b> viết, hay <b>người viết mở đầu rồi AI viết tiếp</b>, và nếu là loại thứ ba thì <b>chỗ chuyển giao nằm ở câu nào</b>.</p>
+   <p class="lead">Kết luận ngắn (13/12/2026): dữ liệu, phần trích đặc trưng (phần của bạn, TV2), các mô hình chính và biểu đồ đã xong. Mô hình tốt nhất phân biệt Người/AI đúng khoảng <b>97 lần trên 100 cặp</b>. Còn lại: mô hình tìm ranh giới bằng PhoBERT (TV5), bảng đánh giá chính thức, web demo (TV6) và viết báo cáo.</p>
+  </div>
+  <div class="demo" aria-label="Ví dụ văn bản lai">
+   <b>Thử xem một bài "lai" trông thế nào</b>
+   <div class="doc" id="doc"></div>
+   <label for="b">Kéo để đổi chỗ AI bắt đầu viết (ranh giới <span id="bv"></span>)</label>
+   <input type="range" id="b" min="0" max="7" value="3">
+   <div class="verdict">
+    <div>Loại bài<b id="kind"></b></div>
+    <div>Nhãn cả bài<b id="dl"></b></div>
+    <div>Câu AI đầu tiên<b id="bi"></b></div>
+   </div>
+   <p class="legend">Xanh nhạt = câu người viết (nhãn 0) · Cam = câu AI viết (nhãn 1). Ví dụ minh họa, không phải mẫu thật trong dữ liệu.</p>
+  </div>
+ </div>
+</header>
+
+<nav><div class="wrap scroll" id="nav"></div></nav>
+
+<main>
+<section id="bai-toan"><div class="wrap">
+ <h2>1. Bài toán: hai câu hỏi cần trả lời</h2>
+ <p>Ngày nay ai cũng có thể dán vài câu mở đầu vào ChatGPT và bảo nó "viết tiếp". Kết quả là một bài nửa người nửa máy. Các nghiên cứu tiếng Việt trước đó (VietBinoculars, ViDetect) chỉ trả lời "100% người hay 100% AI", không xử lý được loại bài lai này. Dự án này giải hai câu hỏi:</p>
+ <div class="grid">
+  <div class="card"><h3>Câu hỏi 1, mức cả bài (Doc-level)</h3><p>Bài này có chữ nào do AI viết không? Trả lời <b>0 = người</b>, <b>1 = có AI</b> (gồm cả AI thuần và bài lai). Mô hình cho ra một "điểm nghi ngờ"; điểm càng cao càng giống AI.</p></div>
+  <div class="card"><h3>Câu hỏi 2, mức câu (Boundary-level)</h3><p>Nếu là bài lai: AI bắt đầu viết từ <b>câu số mấy</b>? Mô hình chấm từng câu một xác suất "do AI", rồi chọn một điểm cắt duy nhất (giống thanh trượt ở trên).</p></div>
+  <div class="card"><h3>Giới hạn đã chấp nhận</h3><p>Chỉ có <b>một</b> chỗ chuyển Người → AI. Bài kiểu AI viết trước rồi người sửa, hay xen kẽ nhiều đoạn, để dành cho nghiên cứu sau.</p></div>
+ </div>
+</div></section>
+
+<section id="du-lieu"><div class="wrap">
+ <h2>2. Dữ liệu: nhóm tự làm một bộ đề thi cho máy</h2>
+ <p>Muốn dạy máy thì phải có ví dụ đã biết đáp án. Nhóm (chủ yếu TV1) xây bộ <code>data-v1</code>, đã "đóng băng" (không sửa nữa) và để trên Hugging Face.</p>
+ <ol class="steps">
+  <li><div><b>Lấy bài thật do người viết</b> từ tin tức, Wikipedia và sách tiếng Việt.</div></li>
+  <li><div><b>Cắt bài ở một câu ngẫu nhiên</b> (khoảng giữa 20% và 80% độ dài bài), đưa phần đầu cho một mô hình AI và bảo nó viết tiếp. Ghép lại được bài lai; ta biết chính xác câu nào của người, câu nào của AI.</div></li>
+  <li><div><b>Dùng AI khác nhau cho lúc học và lúc thi.</b> Lúc học chỉ có Qwen2.5-7B và Sailor2-8B. Đề thi có thêm Llama-3.1-8B và Gemma-3-12B mà máy chưa thấy bao giờ (gọi là OOD). Như vậy ta biết mô hình có nhận ra được "AI lạ" hay chỉ thuộc lòng văn phong của một AI cụ thể.</div></li>
+  <li><div><b>Làm sạch để máy không "học mẹo".</b> Ví dụ: nếu bài AI luôn bắt đầu giữa chừng còn bài người luôn có câu mở bài, máy sẽ học "nhìn câu đầu" thay vì "nhìn văn phong". Nhóm cắt đầu mọi bài theo cùng một quy tắc, chuẩn hóa dấu câu, lọc độ dài chung (6–24 câu, 150–650 từ), rồi kiểm tra bằng 6 bài thử "probe". Cả 6 đều đạt (AUROC ≤ 0,65, nghĩa là mẹo gần như vô dụng).</div></li>
+  <li><div><b>Người chấm chất lượng (cổng G2).</b> 2 người chấm 40 mẫu AI theo 4 tiêu chí: tự nhiên, đúng tiếng Việt, không lặp, không lạc đề. Bạn là <b>người chấm 2</b>. Hai người đồng ý 92,5% ở tiêu chí "đạt cả 4" (kappa 0,84 là mức rất cao). Khoảng 35–40% mẫu đạt cả 4 tiêu chí, phần lớn lỗi là "chưa tự nhiên".</div></li>
+ </ol>
+ <h3>Bộ dữ liệu gồm những gì</h3>
+ <table class="stack">
+  <thead><tr><th>Phần</th><th>Số bài</th><th>Dùng để</th></tr></thead>
+  <tbody id="dataRows"></tbody>
+ </table>
+</div></section>
+
+<section id="cach-lam"><div class="wrap">
+ <h2>3. Các cách máy "đoán" một bài là AI</h2>
+ <p>Ý tưởng cốt lõi: <b>AI viết rất "dễ đoán"</b>. Một mô hình ngôn ngữ luôn tính xác suất từ tiếp theo. Với văn AI, từ thật thường đúng là từ mà mô hình đoán cao nhất. Người viết thì hay chọn từ bất ngờ hơn. Nhóm thử 4 họ phương pháp:</p>
+ <div class="grid" id="methods"></div>
+ <div class="callout"><b>Ví dụ đời thường:</b> Zero-shot giống một người đọc nhiều sách, chưa từng được dạy về AI, chỉ thấy "câu này trơn tru quá, giống máy". Supervised giống học sinh luyện đề: được xem 3.500 bài có đáp án rồi mới đi thi. Hybrid là học sinh luyện đề nhưng được mang theo "cảm giác trơn tru" của người đọc kia.</div>
+</div></section>
+
+<section id="tv2"><div class="wrap">
+ <h2>4. Phần của bạn (TV2): đã xong hết</h2>
+ <p>TV2 lo "Zero-shot và trích đặc trưng". Nói đơn giản: cho hai mô hình ngôn ngữ đọc toàn bộ ~12.270 bài, ghi lại với <b>mỗi từ (token)</b> mô hình bất ngờ đến đâu, rồi lưu vào một "kho đặc trưng" (<b>cache C2</b>) để cả nhóm dùng lại mà không phải chạy GPU lại. TV3 (Hybrid) và TV4 (SeqXGPT) xây mô hình trên kho này.</p>
+ <table class="stack">
+  <thead><tr><th>Việc</th><th>Trạng thái</th><th>Kết quả, giải thích dễ hiểu</th></tr></thead>
+  <tbody id="tv2Rows"></tbody>
+ </table>
+ <p class="note">Code: PR #12 (đã merge vào <code>main</code> ngày 02/12). File: <code>src/features/</code>, <code>src/models/zeroshot.py</code>, <code>src/models/thresholds.py</code>, <code>scripts/extract_features.py</code>, <code>scripts/train_qlora.py</code>. Chạy trên máy GPU riêng (RTX 4070 + RTX 2070).</p>
+</div></section>
+
+<section id="ket-qua"><div class="wrap">
+ <h2>5. Kết quả: mô hình học có giám sát thắng rõ, QLoRA đứng đầu</h2>
+ <p>Thước đo chính là <b>AUROC</b>: lấy ngẫu nhiên 1 bài có AI và 1 bài người, AUROC là xác suất mô hình chấm bài AI "nghi hơn". 0,5 = đoán mò (vạch đứt), 1,0 = hoàn hảo. Cột dưới là trên đề thi <b>chỉ có AI lạ</b> (Test-OOD, 848 bài), phần công bằng nhất.</p>
+ <div class="bars" id="ood"></div>
+ <p class="note">Nguồn: <code>reports/plots/breakdown_summary.json</code> (TV1). Thanh cam = mô hình họ Qwen, được lợi vì cùng họ với AI tạo ra dữ liệu học (Qwen2.5-7B, Sailor2). Vì thế chỉ so chúng trên phần OOD. Số ở đây chưa có khoảng tin cậy bootstrap; bảng chính thức do TV5 làm.</p>
+
+ <h3>Những điều rút ra</h3>
+ <div class="grid">
+  <div class="card"><div class="big">0,965</div><p>QLoRA Qwen2.5-1.5B (của bạn) trên AI lạ. Cao nhất nhóm, kể cả khi chỉ xét phần OOD.</p></div>
+  <div class="card"><div class="big">0,94 &gt; 0,93</div><p>Hybrid Lite (đặc trưng từ Qwen-0.5B nhỏ) nhỉnh hơn Hybrid dùng PhoGPT-4B lớn. Mô hình to hơn không chắc tốt hơn.</p></div>
+  <div class="card"><div class="big">0,64</div><p>Điểm yếu chung: bài lai mà AI chỉ viết <b>vài câu cuối</b> (ranh giới sau 60% bài). Binoculars tụt còn 0,64; QLoRA vẫn giữ 0,93.</p></div>
+  <div class="card"><div class="big">0,98 → 0,89</div><p>Khi bài AI bị viết lại (paraphrase) 2 lần, Binoculars tụt mạnh; các mô hình có giám sát chỉ giảm nhẹ (còn 0,92–0,96).</p></div>
+ </div>
+
+ <h3>Tìm ranh giới (SeqXGPT của TV4, trên 518 bài lai trong đề thi)</h3>
+ <table class="stack">
+  <thead><tr><th>Mô hình</th><th>F1 mức câu</th><th>Lệch trung bình</th><th>Đoán trúng ±1 câu</th></tr></thead>
+  <tbody id="bRows"></tbody>
+ </table>
+ <p class="note">Trung bình 3 seed, giải mã "raw". Đọc là: trung bình đoán lệch khoảng 1,6–1,7 câu so với chỗ chuyển thật; khoảng 6/10 bài đoán trúng hoặc lệch đúng 1 câu. Bước "step-function decoding" (ép thành đúng một điểm cắt) gần như không cải thiện thêm.</p>
+</div></section>
+
+<section id="tien-do"><div class="wrap">
+ <h2>6. Cả nhóm đang ở đâu</h2>
+ <table class="stack">
+  <thead><tr><th>Thành viên</th><th>Vai trò</th><th>Đã xong</th><th>Còn lại</th></tr></thead>
+  <tbody id="team"></tbody>
+ </table>
+ <h3>Việc còn lại trước khi nộp</h3>
+ <ol class="steps" id="todo"></ol>
+</div></section>
+
+<section id="o-dau"><div class="wrap">
+ <h2>7. Mọi thứ nằm ở đâu</h2>
+ <div class="grid">
+  <div class="card"><h3>GitHub</h3><p><code>GMconqoor29/DL_Project</code>: code, kế hoạch (<code>docs/PROJECT_PLAN.md</code>), biểu đồ (<code>reports/plots/</code>), kết quả chấm QC (<code>data/qc/</code>). Mỗi thành viên có 1 issue (#5–#10).</p></div>
+  <div class="card"><h3>Hugging Face: dữ liệu</h3><p><code>DLProject05/vi-mixed-ai-detection</code> (private): <code>processed/</code>, <code>calib/</code>, <code>stress_test/</code>, <code>features_cache/</code> (kho đặc trưng của bạn), <code>preds/</code> (dự đoán mọi mô hình), <code>reports/</code>.</p></div>
+  <div class="card"><h3>Hugging Face: mô hình</h3><p><code>DLProject05/vi-mixed-ai-weights</code> (private): <code>qlora-qwen15b/</code> (của bạn), <code>phobert_doc/</code>, <code>hybrid_phogpt4b/</code>, <code>hybrid_lite_qwen05b/</code>, <code>seqxgpt_*</code>.</p></div>
+ </div>
+</div></section>
+
+<section id="tu-dien"><div class="wrap">
+ <h2>8. Từ điển thuật ngữ</h2>
+ <p>Gõ để lọc. Mỗi mục có nghĩa đời thường trước, chi tiết kỹ thuật sau.</p>
+ <input id="q" type="search" placeholder="Ví dụ: AUROC, cache, OOD, LoRA…" aria-label="Tìm thuật ngữ">
+ <p class="note" id="cnt"></p>
+ <div class="gl" id="gl"></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Cập nhật 13/12/2026 từ GitHub (<code>main</code> @ dcfe6f0) và Hugging Face. Số liệu lấy từ các file report của nhóm; không có số nào tự đặt ra.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const sents=["Hà Nội vừa khánh thành tuyến buýt điện thứ ba.","Tuyến dài 18 km, nối Long Biên với Mỹ Đình.","Giá vé giữ nguyên 7.000 đồng mỗi lượt.","Người dân khu vực ven sông tỏ ra phấn khởi.","Đây là một bước tiến quan trọng trong hành trình xanh hóa giao thông đô thị.","Không chỉ giảm khí thải, tuyến buýt còn mang lại trải nghiệm hiện đại và tiện nghi.","Có thể nói, đây là tín hiệu tích cực cho tương lai bền vững của Thủ đô."];
+const N=sents.length,rng=$('b');rng.max=N;
+function draw(){const b=+rng.value;
+ $('doc').innerHTML=sents.map((s,i)=>`<span class="s${i>=b?' ai':''}" data-i="${i}" title="Câu ${i}: ${i>=b?'AI':'Người'}">${esc(s)}</span>`).join('');
+ $('bv').textContent='b = '+b;
+ $('kind').textContent=b===0?'AI thuần':b===N?'Người':'Lai';
+ $('dl').textContent=b===N?'0':'1';
+ $('bi').textContent=b===N?'không có':'câu '+b;}
+rng.addEventListener('input',draw);
+$('doc').addEventListener('click',e=>{const s=e.target.closest('.s');if(s){rng.value=s.dataset.i;draw();}});
+draw();
+
+const secs=[["bai-toan","Bài toán"],["du-lieu","Dữ liệu"],["cach-lam","Phương pháp"],["tv2","Phần của bạn"],["ket-qua","Kết quả"],["tien-do","Tiến độ"],["o-dau","Ở đâu"],["tu-dien","Từ điển"]];
+$('nav').innerHTML=secs.map(([h,t])=>`<a href="#${h}">${t}</a>`).join('');
+
+const data=[["Core: train (học)","3.500","Mô hình học từ đây. 1.000 người, 1.000 AI thuần, 1.500 lai. Chỉ có AI quen (Qwen, Sailor2)."],["Core: val (kiểm tra giữa kỳ)","749","Chọn mô hình tốt nhất, chọn ngưỡng. Không dùng để học."],["Core: test (thi cuối kỳ)","1.237","Chấm điểm cuối. 389 bài AI quen (ID) + 848 bài có AI lạ Llama, Gemma (OOD)."],["Calib (hiệu chỉnh)","1.000","Chỉ bài người. Đo xem mô hình oan cho người bao nhiêu lần (đặt ngưỡng 1% báo nhầm)."],["Stress ST1: Vũ Trọng Phụng","911","Thi thử ở thể loại văn học, chưa gặp bao giờ."],["Stress ST2: AI thương mại","1.000","Văn của GPT-4o-mini, Gemini, DeepSeek."],["Stress ST3: viết lại","3.872","Bài AI bị diễn đạt lại 1, 2 lần rồi \"nhân hóa\". Mô hình có bị lừa không?"]];
+$('dataRows').innerHTML=data.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const methods=[["Zero-shot (không cần học)","Chỉ dùng một mô hình ngôn ngữ có sẵn để đo độ \"dễ đoán\" của bài. Không cần dữ liệu có đáp án. Gồm Binoculars, Fast-DetectGPT, Likelihood, LogRank, Entropy. Phần của TV2."],["Supervised: PhoBERT (học có giám sát)","Lấy PhoBERT (mô hình hiểu tiếng Việt) rồi cho học trên 3.500 bài có đáp án. Bài dài được chia thành nhiều cửa sổ trượt rồi gộp lại. Phần của TV3."],["Hybrid (lai)","PhoBERT + các con số zero-shot (điểm Binoculars, độ sụt xác suất giữa các câu…) đưa chung vào một lớp quyết định, học cùng lúc. Phần của TV3."],["QLoRA (tinh chỉnh LLM nhỏ)","Lấy một LLM Qwen2.5-1.5B, nén 4-bit cho nhẹ, chỉ dạy thêm vài lớp phụ (LoRA) để nó trả lời \"người hay AI\". Phần P1 của TV2."],["Tìm ranh giới: SeqXGPT","Dùng chuỗi đặc trưng từng từ trong kho C2 → mạng CNN + BiLSTM → xác suất AI cho từng câu → chọn điểm cắt. Phần của TV4."],["Tìm ranh giới: PhoBERT","PhoBERT đọc cửa sổ 3–5 câu, cho xác suất AI từng câu. Phần của TV5, chưa xong."]];
+$('methods').innerHTML=methods.map(([h,p])=>`<div class="card"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('');
+
+const tv2=[["Hợp đồng C2 + cache giả","ok","Đặt chuẩn file kho đặc trưng và phát hành một kho giả 20 bài để TV3/TV4 viết code ngay, không phải chờ."],["Cổng G1 (kiểm tra PhoGPT)","ok","Đạt cả 5 điều kiện: 0/116 bài lỗi số (NaN), tính từ kho khớp tính trực tiếp (sai < 0,0001), dự kiến chỉ 0,58 giờ GPU (hạn 10 giờ), Binoculars AUROC 0,846 > 0,8."],["Kho đặc trưng 2 cặp mô hình","ok","12.269 bài × 2 cặp (PhoGPT-4B và Qwen-0.5B), 0 bài bị cắt cụt. Riêng 1 bài lỗi số ở fp16 được tính lại bằng fp32. Đã lên HF."],["5 bộ dò zero-shot + ngưỡng","ok","Tốt nhất: Binoculars-Qwen0.5B đạt test AUROC 0,917; Binoculars-PhoGPT 0,827. Ngưỡng đã đóng băng trước khi xem đề thi."],["QLoRA Qwen2.5-1.5B (P1)","ok","Val 0,973, Test 0,975, ST1 1,000, ST2 0,948, ST3 0,975. Adapter trên HF."],["Bản Lite (Hybrid Lite, SeqXGPT Lite)","ok","TV3 và TV4 đã huấn luyện bằng chính kho Qwen-0.5B của bạn (07/12 và 10/12). Hybrid Lite test AUROC 0,946."],["Chấm QC cổng G2 (người chấm 2)","ok","40 mẫu × 4 tiêu chí kèm lý do; điểm đã nằm trên main (data/qc/)."]];
+$('tv2Rows').innerHTML=tv2.map(([a,s,c])=>`<tr><td><b>${esc(a)}</b></td><td><span class="pill ${s}">Xong</span></td><td>${esc(c)}</td></tr>`).join('');
+
+const ood=[["QLoRA Qwen2.5-1.5B",0.965,1],["Hybrid Lite (Qwen-0.5B)",0.945,1],["Hybrid (PhoGPT-4B)",0.925,0],["PhoBERT Doc",0.903,0],["Binoculars (PhoGPT-4B)",0.835,0],["Fast-DetectGPT (PhoGPT-4B)",0.780,0]];
+$('ood').innerHTML=ood.map(([n,v,h])=>`<div class="bar"><span>${esc(n)}</span><span class="t"><span class="f${h?' hot':''}" style="width:${v*100}%"></span><span class="chance"></span></span><span class="v">${v.toFixed(3).replace('.',',')}</span></div>`).join('');
+
+const bRows=[["SeqXGPT (đặc trưng PhoGPT-4B)","0,893","1,70 câu","57%"],["SeqXGPT Lite (đặc trưng Qwen-0.5B)","0,896","1,63 câu","62%"]];
+$('bRows').innerHTML=bRows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const team=[["TV1","Dữ liệu","data-v1, kiểm tra mẹo (probe), QC G2, 7 biểu đồ phân tích (PR #16)","Bài toán 3 lớp (P1), thống kê cho báo cáo"],["TV2 (bạn)","Zero-shot + kho đặc trưng","Tất cả mục ở phần 4","Viết phần báo cáo của mình; hỗ trợ đánh giá tuần 5"],["TV3","PhoBERT Doc + Hybrid","3 seed PhoBERT, Hybrid, Hybrid Lite, ablation (PR #14)","Đóng issue #7"],["TV4","Ranh giới SeqXGPT","SeqXGPT + Lite, 3 kiểu giải mã, checkpoint (PR #13, #15)","Xong (issue #8 đã đóng)"],["TV5","Ranh giới PhoBERT + đánh giá","Định dạng file dự đoán C3","PhoBERT Boundary, metrics.py + bootstrap, bảng kết quả chính thức"],["TV6","Kiểm tra dữ liệu + Web demo","validate.py, probes.py; demo Gradio + Docker (PR #17 đang mở)","Gắn mô hình thật của TV5, kiểm thử Docker GPU"]];
+$('team').innerHTML=team.map(r=>`<tr>${r.map((c,i)=>`<td>${i===0?'<b>'+esc(c)+'</b>':esc(c)}</td>`).join('')}</tr>`).join('');
+
+const todo=["TV5: huấn luyện PhoBERT Boundary (3 seed) và so với SeqXGPT.","TV5 chủ trì: bảng đánh giá chính thức có khoảng tin cậy 95% (bootstrap), TPR@1%FPR trên 820 bài người, kết quả ST1–ST3.","TV6: merge demo (PR #17) sau khi có checkpoint TV5; chạy thử docker compose trên máy sạch.","Cả nhóm: viết báo cáo, slide; nêu rõ các giới hạn (chồng họ Qwen, chỉ một ranh giới, PhoGPT có thể đã thấy tin tức/Wiki lúc pretrain)."];
+$('todo').innerHTML=todo.map(t=>`<li><div>${esc(t)}</div></li>`).join('');
+
+const G=[
+["AI-generated text","Văn bản do AI viết","Bài do một mô hình ngôn ngữ (ChatGPT, Qwen…) tạo ra, không phải người gõ."],
+["Mixed / văn bản lai","Nửa người nửa máy","Người viết vài câu đầu, AI viết tiếp phần còn lại. doc_type = mixed_human_ai."],
+["Boundary / ranh giới (b)","Câu AI đầu tiên","Chỉ số (đếm từ 0) của câu đầu tiên do AI viết. b = 0: toàn bài AI; b = N (số câu): toàn bài người."],
+["Doc-level","Chấm cả bài","Một kết luận cho cả bài: người (0) hay có AI (1)."],
+["Sentence/Boundary-level","Chấm từng câu","Cho mỗi câu một xác suất là AI, rồi suy ra ranh giới."],
+["LLM (Large Language Model)","Mô hình ngôn ngữ lớn","Chương trình đã đọc rất nhiều chữ và học cách đoán từ tiếp theo. ChatGPT, Qwen, Llama, PhoGPT đều là LLM."],
+["Generator","AI dùng để tạo dữ liệu","Mô hình viết phần AI trong bộ dữ liệu: Qwen2.5-7B, Sailor2-8B (quen), Llama-3.1-8B, Gemma-3-12B (lạ)."],
+["Detector","Bộ dò","Mô hình/thuật toán dùng để phát hiện văn bản AI. Khác với generator."],
+["Token","Mảnh chữ","Đơn vị mô hình đọc: một từ, một phần từ hoặc dấu câu. Một bài ~300 từ ≈ 400–600 token."],
+["Perplexity (PPL)","Độ \"bất ngờ\"","Mô hình bất ngờ bao nhiêu khi đọc bài. Văn AI thường có perplexity thấp (dễ đoán)."],
+["Log-probability (logp)","Điểm \"dễ đoán\" của 1 token","Logarit xác suất mô hình gán cho token thật. Gần 0 = rất dễ đoán; rất âm = bất ngờ."],
+["Entropy","Độ phân vân","Mô hình đang phân vân giữa bao nhiêu lựa chọn cho từ tiếp theo. Cao = nhiều lựa chọn ngang nhau."],
+["Rank / LogRank","Thứ hạng của từ thật","Từ thật đứng thứ mấy trong danh sách đoán của mô hình (1 = đoán trúng nhất). AI hay có hạng thấp."],
+["Zero-shot","Không cần dạy","Phát hiện mà không huấn luyện trên dữ liệu có nhãn; chỉ dùng mô hình ngôn ngữ có sẵn."],
+["Binoculars / VietBinoculars","\"Ống nhòm\": hai mô hình nhìn cùng lúc","Lấy độ bất ngờ của bài (theo mô hình 2) chia cho độ bất ngờ \"chéo\" giữa mô hình 1 và 2. Tỉ số thấp ⇒ AI. Hai mô hình là observer (PhoGPT-4B) và performer (PhoGPT-4B-Chat)."],
+["Observer / Performer (M1 / M2)","Hai vai trong Binoculars","Observer M1 = mô hình gốc, Performer M2 = bản chat của nó. Ở bản Lite: Qwen2.5-0.5B và 0.5B-Instruct."],
+["Fast-DetectGPT","Bộ dò so với mức trung bình","So xác suất từ thật với xác suất \"trung bình mong đợi\" của mô hình; chênh nhiều theo hướng dễ đoán ⇒ AI."],
+["Likelihood","Bộ dò đơn giản nhất","Trung bình logp cả bài. Cao (dễ đoán) ⇒ nghi AI."],
+["PhoGPT-4B","LLM tiếng Việt của VinAI","Mô hình 4 tỉ tham số, học nhiều tiếng Việt. Dùng làm \"người đọc\" chính để trích đặc trưng."],
+["PhoBERT","Mô hình hiểu tiếng Việt","Mô hình đọc hiểu (không sinh chữ) của VinAI; được tinh chỉnh để phân loại."],
+["Qwen2.5-0.5B (cặp Lite)","LLM nhỏ","Cặp mô hình nhỏ chạy được trên CPU; dùng cho bản Lite của demo."],
+["Feature / đặc trưng","Con số mô tả bài","Thông tin đã tính sẵn để mô hình khác dùng: logp, entropy, rank… cho từng token."],
+["Cache C2 / features_cache","Kho đặc trưng","File .pt mỗi split, lưu đặc trưng từng token của mọi bài. Tính 1 lần trên GPU, cả nhóm dùng lại. Do TV2 làm."],
+["Hợp đồng C1 / C2 / C3","Chuẩn chung giữa các thành viên","C1 = định dạng dữ liệu, C2 = định dạng kho đặc trưng, C3 = định dạng file dự đoán. Có chuẩn trước thì mỗi người code song song được."],
+["C3 / preds","File dự đoán","Mỗi mô hình xuất preds/<tên>_<split>.jsonl, mỗi dòng: sample_id, doc_score, sent_probs, b_hat."],
+["doc_score","Điểm nghi ngờ","Số càng cao càng giống AI."],
+["b_hat","Ranh giới đoán","Câu AI đầu tiên mà mô hình đoán."],
+["sample_debug / cache giả","Bộ 20 bài để chạy thử","Mọi script phải chạy thử trên 20 bài này trước khi tốn giờ GPU."],
+["Supervised","Học có giám sát","Huấn luyện trên dữ liệu có đáp án (nhãn)."],
+["Fine-tune / tinh chỉnh","Dạy thêm","Lấy mô hình có sẵn rồi huấn luyện tiếp cho một việc cụ thể."],
+["LoRA / QLoRA","Dạy thêm tiết kiệm","LoRA chỉ thêm vài ma trận nhỏ để học, giữ nguyên mô hình gốc. QLoRA thêm nén mô hình gốc xuống 4-bit để vừa GPU nhỏ."],
+["Adapter","Phần học thêm","Các trọng số LoRA đã học (~74 MB), gắn vào mô hình gốc để dùng."],
+["4-bit NF4","Nén trọng số","Lưu mỗi trọng số bằng 4 bit thay vì 16 để tiết kiệm bộ nhớ."],
+["fp16 / bf16 / fp32","Độ chính xác số","Cách máy lưu số thực. fp16 nhanh nhưng dễ tràn số (NaN); fp32 chính xác nhưng chậm, tốn bộ nhớ."],
+["NaN / Inf","Số hỏng","Kết quả tính toán vô nghĩa do tràn số. G1 kiểm tra không có cái nào."],
+["Sliding window","Cửa sổ trượt","Chia bài dài thành nhiều đoạn chồng lên nhau (256 mảnh, bước 128) vì PhoBERT chỉ đọc được đoạn ngắn."],
+["Hybrid","Lai","PhoBERT + đặc trưng thống kê từ kho C2, huấn luyện cùng lúc (end-to-end)."],
+["Ablation","Thử bỏ từng phần","Bỏ một thành phần để xem nó đóng góp bao nhiêu (chỉ PhoBERT / chỉ đặc trưng / cả hai)."],
+["LightGBM / Logistic Regression","Mô hình đơn giản","Phân loại trên một bảng con số; dùng làm mốc so sánh."],
+["SeqXGPT","Mô hình tìm ranh giới","Đọc chuỗi đặc trưng từng token → CNN → gộp theo câu → BiLSTM → xác suất AI mỗi câu."],
+["CNN / BiLSTM","Các loại lớp mạng nơ-ron","CNN bắt mẫu cục bộ; BiLSTM đọc chuỗi theo hai chiều để hiểu ngữ cảnh trước và sau."],
+["Step-function decoding","Ép một điểm cắt","Từ xác suất từng câu, chọn đúng một b sao cho \"trước b là người, sau b là AI\" hợp lý nhất."],
+["Moving average","Làm mượt","Lấy trung bình xác suất các câu gần nhau để bớt nhiễu."],
+["Train / Val / Test","Học / thi thử / thi thật","Train để học, Val để chọn mô hình và ngưỡng, Test chỉ mở ra chấm cuối cùng."],
+["ID / OOD","Quen / lạ","In-distribution: AI đã gặp lúc học. Out-of-distribution: AI chưa gặp (Llama, Gemma). OOD đo khả năng tổng quát."],
+["Calib (Calibration pool)","Bài người để đặt ngưỡng","1.000 bài người chỉ dùng để đo tỉ lệ báo nhầm và chọn ngưỡng 1% FPR."],
+["Stress-test (ST1–ST3)","Đề thi khó","Các bộ thi thêm: văn học (ST1), AI thương mại (ST2), bài bị viết lại (ST3)."],
+["Paraphrase / humanize","Viết lại cho khó nhận","Diễn đạt lại bài AI, hoặc sửa cho giống người, để lừa bộ dò."],
+["Shortcut / probe","Mẹo và bài kiểm tra mẹo","Shortcut là dấu hiệu sai mà máy có thể bám vào (độ dài, câu đầu…). Probe là mô hình đơn giản thử dùng mẹo đó; nếu AUROC ≤ 0,65 thì mẹo không dùng được."],
+["Data leakage / rò rỉ","Lộ đề","Bài thi xuất hiện trong lúc học, làm điểm cao giả. Nhóm chia theo bài gốc (source_article_id) để tránh."],
+["MinHash / dedup","Lọc bài trùng","Thuật toán tìm nhanh các bài gần giống nhau để loại bỏ."],
+["Gate G0–G4","Cổng kiểm tra","Điểm dừng bắt buộc: phải đạt điều kiện mới đi tiếp. G1 = PhoGPT chạy ổn (TV2), G2 = chất lượng sinh văn bản, G3 = không có mẹo, G4 = chốt demo."],
+["P0 / P1 / P2","Mức ưu tiên","P0 bắt buộc, P1 nên có, P2 nếu còn thời gian."],
+["QC (Quality Control)","Kiểm tra chất lượng","Người đọc và chấm mẫu AI theo 4 tiêu chí. Bạn là người chấm 2."],
+["Cohen's kappa / Gwet AC1","Mức đồng thuận của 2 người chấm","Đã trừ phần trùng do may mắn. 1 = hoàn toàn đồng ý, 0 = như ngẫu nhiên. Trên 0,8 là rất cao."],
+["AUROC","Điểm phân biệt","Xác suất mô hình chấm bài AI nghi hơn bài người khi lấy ngẫu nhiên mỗi loại một bài. 0,5 = đoán mò, 1 = hoàn hảo."],
+["Threshold / ngưỡng","Vạch quyết định","doc_score ≥ ngưỡng thì kết luận AI. Ngưỡng chọn trên Val rồi đóng băng."],
+["Youden's J","Cách chọn ngưỡng cân bằng","Chọn ngưỡng để (tỉ lệ bắt đúng AI) − (tỉ lệ oan người) lớn nhất."],
+["FPR / TPR","Oan người / bắt đúng AI","FPR: tỉ lệ bài người bị kết luận nhầm là AI. TPR: tỉ lệ bài AI bị bắt đúng."],
+["TPR@1%FPR","Bắt được bao nhiêu khi chỉ được oan 1%","Đặt ngưỡng sao cho chỉ 1 trên 100 bài người bị oan, rồi xem bắt được bao nhiêu % bài AI. Quan trọng vì oan người rất nghiêm trọng."],
+["F1 / Macro-F1","Điểm cân bằng","Kết hợp độ chính xác và độ bao phủ. Macro-F1 lấy trung bình hai lớp."],
+["MAE (ranh giới)","Lệch trung bình","Trung bình đoán ranh giới lệch bao nhiêu câu."],
+["Acc@k","Trúng trong k câu","Tỉ lệ bài đoán ranh giới lệch không quá k câu."],
+["Bootstrap / CI 95%","Khoảng tin cậy","Lấy mẫu lại đề thi 1.000 lần để biết điểm dao động bao nhiêu; giúp nói hai mô hình khác nhau thật hay do may."],
+["Seed","Hạt giống ngẫu nhiên","Số khởi tạo ngẫu nhiên. Chạy 3 seed (42, 43, 44) rồi lấy trung bình cho đáng tin."],
+["Checkpoint / weights","Mô hình đã lưu","File trọng số sau huấn luyện, lưu trên HF."],
+["Hugging Face (HF)","Kho chứa mô hình và dữ liệu","Trang lưu dataset/model, giống GitHub cho AI. Nhóm dùng org DLProject05 (private)."],
+["PR (Pull Request) / merge","Đề nghị gộp code","Gửi thay đổi để nhóm xem xét rồi gộp vào nhánh chính main."],
+["Issue","Phiếu công việc","Mỗi thành viên có một issue liệt kê checklist (#5–#10). TV2 là #6."],
+["Kaggle T4 / GPU","Máy tính chạy mô hình","GPU tăng tốc tính toán. Kế hoạch dùng Kaggle 2×T4; TV2 chạy trên máy riêng RTX 4070 + 2070."],
+["vLLM","Công cụ sinh văn bản nhanh","Dùng để cho Qwen/Llama viết tiếp hàng nghìn bài."],
+["Gradio / Docker","Giao diện web / đóng gói","Gradio dựng trang web demo; Docker đóng gói để chạy bằng 1 lệnh trên máy khác."],
+["Fast / Lite / Full (demo)","3 chế độ demo","Fast: PhoBERT, chạy CPU. Lite: mô hình dựa trên Qwen-0.5B, CPU. Full: PhoGPT-4B, cần GPU lớn."],
+["Contamination","Mô hình đã \"đọc trộm\"","PhoGPT/PhoBERT có thể đã thấy một số bài tin tức/Wiki lúc pretrain, nên đánh giá các bài đó có thể lệch."]
+];
+const gl=$('gl'),q=$('q');
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d');
+function list(){const k=norm(q.value.trim());
+ const r=G.filter(g=>!k||norm(g.join(' ')).includes(k));
+ gl.innerHTML=r.map(([t,s,d])=>`<div><b>${esc(t)}</b><i>${esc(s)}</i><p>${esc(d)}</p></div>`).join('');
+ $('cnt').textContent=`${r.length} / ${G.length} thuật ngữ`;}
+q.addEventListener('input',list);list();
+}
+</script>
+</body>
+</html>

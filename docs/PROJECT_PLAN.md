@@ -10,16 +10,24 @@ Bảng thay đổi so với plan v1 và lý do: xem **Phụ lục A**.
 
 ---
 
-## 0. Trạng thái hiện tại (cập nhật 2026-11-30)
+## 0. Trạng thái hiện tại (cập nhật 2026-12-13)
 
 | Hạng mục | Trạng thái | Chi tiết |
 |---|---|---|
-| G0, G2, G3a, G3b | ✅ Đạt | Probe shortcut cả 6 bài ≤ 0.65 (`data/processed/probe_report.json`); `validate.py` qua |
+| G0, G2, G3a, G3b | ✅ Đạt | Probe shortcut cả 6 bài ≤ 0.65 (`data/processed/probe_report.json`); `validate.py` qua; QC G2 hai người chấm (`data/qc/qc_report.json`) |
 | `data-v1` (Core + Calib + Stress ST1–ST3) | ✅ Đóng băng, trên HF `DLProject05/vi-mixed-ai-detection` | Số liệu thực tế: `data/README.md` |
 | C1 (schema dữ liệu) | ✅ Chốt | Mục 3.8 |
-| C2 (cache đặc trưng) | ⏳ TV2 chốt | Mục 3.9 |
-| C3 (file dự đoán) | ⏳ TV5 chốt | Mục 3.10 |
-| G1 (PhoGPT pair) | ⏳ TV2 | Mục 4.2 |
+| C2 (cache đặc trưng) | ✅ TV2 — `phogpt4b` + `qwen05b`, 12,269 bài/cặp, trên HF `features_cache/` | Mục 3.9 |
+| C3 (file dự đoán) | ✅ Mọi model đã xuất theo định dạng này (HF `preds/`) | Mục 3.10 |
+| G1 (PhoGPT pair) | ✅ Đạt (HF `reports/g1_phogpt4b/g1_report.json`) | Mục 4.2 |
+| Zero-shot + ngưỡng, QLoRA (TV2) | ✅ PR #12 | HF `preds/zs-*`, `thresholds_zs-*.json`, `qlora-qwen15b_*`; adapter ở `vi-mixed-ai-weights/qlora-qwen15b/` |
+| PhoBERT Doc, Hybrid, Hybrid Lite, ablation (TV3) | ✅ PR #14 | HF `reports/tv3/`, weights `phobert_doc/`, `hybrid_phogpt4b/`, `hybrid_lite_qwen05b/` |
+| SeqXGPT + SeqXGPT Lite + decoding (TV4) | ✅ PR #13, #15 | HF `reports/tv4_seqxgpt/metrics.json`, weights `seqxgpt_*` |
+| Breakdown plots (TV1) | ✅ PR #16 | `reports/plots/` |
+| PhoBERT Boundary, metrics + bootstrap (TV5) | ⏳ | Issue #9 |
+| Web demo Gradio + Docker (TV6) | ⏳ PR #17 đang mở | Chờ checkpoint Boundary của TV5 |
+
+Giải thích toàn bộ dự án cho người mới (thuật ngữ, kết quả, tiến độ): [`docs/project_explainer.html`](./project_explainer.html).
 
 **Độ lệch của `data-v1` so với thiết kế (đã chấp nhận):**
 - Core **5,486** (thiết kế 5,490): Val 749, Test 1,237 (389 ID + 848 OOD); AI thuần 1,598, Mixed 2,348.
