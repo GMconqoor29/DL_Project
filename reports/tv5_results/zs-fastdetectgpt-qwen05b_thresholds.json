@@ -1,0 +1,32 @@
+{
+  "commit": "dcfe6f0",
+  "data_version": "data-v1",
+  "evaluator_sha256": {
+    "metrics.py": "06ae34ec9446ed6ad0ed3de06e70af7852bce65a3b4334088fdba6a4bf819966",
+    "bootstrap.py": "9842781f9bd8627243f965b0275bf000a98edbfea1dc9f27162c86f68627bce6",
+    "evaluate.py": "2f0b8ea9b3d77e395183640386cb293273e75b942818fa86470fee2e1be389f5"
+  },
+  "thresholds": {
+    "youden": 2.1757172832732534,
+    "low_fpr": 3.283202547472486,
+    "target_fpr": 0.01
+  },
+  "provenance": {
+    "val_data": {
+      "path": "/kaggle/working/DL_Project_TV5/data/processed/val.jsonl",
+      "sha256": "5b3d97fed4590111f8f12e591353b74350fbb378ef495081ef6878f94e311b13"
+    },
+    "val_preds": {
+      "path": "/kaggle/working/DL_Project_TV5/data/preds/zs-fastdetectgpt-qwen05b_val.jsonl",
+      "sha256": "35b3f08753af1a1287756022a997da047dafa81323806b08cd1d5219393c3503"
+    },
+    "calib_data": {
+      "path": "/kaggle/working/DL_Project_TV5/data/calib/val_calib.jsonl",
+      "sha256": "f9b77848bbb58246e647f3e31392b4867b9464acc1ee993be3dd5c3d82b25a65"
+    },
+    "calib_preds": {
+      "path": "/kaggle/working/DL_Project_TV5/data/preds/zs-fastdetectgpt-qwen05b_val_calib.jsonl",
+      "sha256": "cf7030200b8211ef83a7d07c7e73e51725154ef8ef5753a72f4dc497c8c7da9a"
+    }
+  }
+}

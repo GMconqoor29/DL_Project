@@ -1,0 +1,452 @@
+{
+  "commit": "dcfe6f0",
+  "data_version": "data-v1",
+  "evaluator_sha256": {
+    "metrics.py": "06ae34ec9446ed6ad0ed3de06e70af7852bce65a3b4334088fdba6a4bf819966",
+    "bootstrap.py": "9842781f9bd8627243f965b0275bf000a98edbfea1dc9f27162c86f68627bce6",
+    "evaluate.py": "2f0b8ea9b3d77e395183640386cb293273e75b942818fa86470fee2e1be389f5"
+  },
+  "seed": 42,
+  "provenance": {
+    "data_sha256": "cbb623fb89ccd066b7adaf9f2e1ef8df9e1e8519ba61810d99866a362e1539d5",
+    "preds_sha256": "d85ca488ce2365d4be1745bd9a0fa18d746c006df8e20b846d2f4313625b1d5e",
+    "token_counts_sha256": "891d7cba134849ea845e03377af248524ba84231f7ff53a647850c1d1a9cd8d3",
+    "train_sha256": "de36c589256ee60c061f858a8700227bf6c05d513cb759c5d720a48def5fe424"
+  },
+  "task": "boundary",
+  "decoding": "raw",
+  "overall": {
+    "n_docs": 1237,
+    "n_mixed": 518,
+    "n_pure": 719,
+    "n_sentences": 14701,
+    "sentence_f1": 0.8965820557929128,
+    "mae": 1.6235521235521235,
+    "pure_doc_accuracy": 0.7566063977746871,
+    "acc_at_0": 0.3108108108108108,
+    "acc_at_1": 0.6293436293436293,
+    "acc_at_2": 0.7992277992277992
+  },
+  "ci95": {
+    "sentence_f1": {
+      "estimate": 0.8965820557929128,
+      "ci95": [
+        0.8853567918227079,
+        0.9076116902924745
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "mae": {
+      "estimate": 1.6235521235521235,
+      "ci95": [
+        1.4376720341315716,
+        1.8076780915821222
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "pure_doc_accuracy": {
+      "estimate": 0.7566063977746871,
+      "ci95": [
+        0.7264830508474576,
+        0.7885485653899224
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_0": {
+      "estimate": 0.3108108108108108,
+      "ci95": [
+        0.272892948173322,
+        0.35077302303016467
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_1": {
+      "estimate": 0.6293436293436293,
+      "ci95": [
+        0.5866653543307087,
+        0.6719217805000193
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_2": {
+      "estimate": 0.7992277992277992,
+      "ci95": [
+        0.7636576462591719,
+        0.8362235067437379
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  },
+  "id_ood": {
+    "ID": {
+      "n_docs": 539,
+      "n_mixed": 120,
+      "n_pure": 419,
+      "n_sentences": 6228,
+      "sentence_f1": 0.8261102193686464,
+      "mae": 1.3333333333333333,
+      "pure_doc_accuracy": 0.7732696897374701,
+      "acc_at_0": 0.31666666666666665,
+      "acc_at_1": 0.675,
+      "acc_at_2": 0.8666666666666667
+    },
+    "OOD": {
+      "n_docs": 698,
+      "n_mixed": 398,
+      "n_pure": 300,
+      "n_sentences": 8473,
+      "sentence_f1": 0.9182131712924947,
+      "mae": 1.7110552763819096,
+      "pure_doc_accuracy": 0.7333333333333333,
+      "acc_at_0": 0.30904522613065327,
+      "acc_at_1": 0.6155778894472361,
+      "acc_at_2": 0.7788944723618091
+    }
+  },
+  "domain": {
+    "books": {
+      "n_docs": 85,
+      "n_mixed": 35,
+      "n_pure": 50,
+      "n_sentences": 1319,
+      "sentence_f1": 0.8853383458646616,
+      "mae": 1.8857142857142857,
+      "pure_doc_accuracy": 0.78,
+      "acc_at_0": 0.37142857142857144,
+      "acc_at_1": 0.6571428571428571,
+      "acc_at_2": 0.7428571428571429
+    },
+    "news": {
+      "n_docs": 1015,
+      "n_mixed": 425,
+      "n_pure": 590,
+      "n_sentences": 11588,
+      "sentence_f1": 0.9008103241296519,
+      "mae": 1.6070588235294119,
+      "pure_doc_accuracy": 0.7559322033898305,
+      "acc_at_0": 0.3058823529411765,
+      "acc_at_1": 0.6235294117647059,
+      "acc_at_2": 0.7976470588235294
+    },
+    "wikipedia": {
+      "n_docs": 137,
+      "n_mixed": 58,
+      "n_pure": 79,
+      "n_sentences": 1794,
+      "sentence_f1": 0.8674540682414699,
+      "mae": 1.5862068965517242,
+      "pure_doc_accuracy": 0.7468354430379747,
+      "acc_at_0": 0.3103448275862069,
+      "acc_at_1": 0.6551724137931034,
+      "acc_at_2": 0.8448275862068966
+    }
+  },
+  "generator_doctype": {
+    "Qwen/Qwen2.5-7B / ai": {
+      "n_docs": 29,
+      "n_mixed": 0,
+      "n_pure": 29,
+      "n_sentences": 359,
+      "sentence_f1": 0.96987087517934,
+      "mae": null,
+      "pure_doc_accuracy": 0.7586206896551724,
+      "acc_at_0": null,
+      "acc_at_1": null,
+      "acc_at_2": null
+    },
+    "Qwen/Qwen2.5-7B / mixed_human_ai": {
+      "n_docs": 120,
+      "n_mixed": 120,
+      "n_pure": 0,
+      "n_sentences": 1357,
+      "sentence_f1": 0.8828070175438596,
+      "mae": 1.3333333333333333,
+      "pure_doc_accuracy": null,
+      "acc_at_0": 0.31666666666666665,
+      "acc_at_1": 0.675,
+      "acc_at_2": 0.8666666666666667
+    },
+    "google/gemma-3-12b-it / ai": {
+      "n_docs": 200,
+      "n_mixed": 0,
+      "n_pure": 200,
+      "n_sentences": 2208,
+      "sentence_f1": 0.969187675070028,
+      "mae": null,
+      "pure_doc_accuracy": 0.815,
+      "acc_at_0": null,
+      "acc_at_1": null,
+      "acc_at_2": null
+    },
+    "human / human": {
+      "n_docs": 320,
+      "n_mixed": 0,
+      "n_pure": 320,
+      "n_sentences": 3788,
+      "sentence_f1": 0.0,
+      "mae": null,
+      "pure_doc_accuracy": 0.803125,
+      "acc_at_0": null,
+      "acc_at_1": null,
+      "acc_at_2": null
+    },
+    "meta-llama/Llama-3.1-8B / ai": {
+      "n_docs": 100,
+      "n_mixed": 0,
+      "n_pure": 100,
+      "n_sentences": 1320,
+      "sentence_f1": 0.926829268292683,
+      "mae": null,
+      "pure_doc_accuracy": 0.57,
+      "acc_at_0": null,
+      "acc_at_1": null,
+      "acc_at_2": null
+    },
+    "meta-llama/Llama-3.1-8B / mixed_human_ai": {
+      "n_docs": 398,
+      "n_mixed": 398,
+      "n_pure": 0,
+      "n_sentences": 4945,
+      "sentence_f1": 0.8741258741258742,
+      "mae": 1.7110552763819096,
+      "pure_doc_accuracy": null,
+      "acc_at_0": 0.30904522613065327,
+      "acc_at_1": 0.6155778894472361,
+      "acc_at_2": 0.7788944723618091
+    },
+    "sail/Sailor2-8B-Chat / ai": {
+      "n_docs": 70,
+      "n_mixed": 0,
+      "n_pure": 70,
+      "n_sentences": 724,
+      "sentence_f1": 0.8870099923136049,
+      "mae": null,
+      "pure_doc_accuracy": 0.6428571428571429,
+      "acc_at_0": null,
+      "acc_at_1": null,
+      "acc_at_2": null
+    }
+  },
+  "breakdown_note": "Document generator/doctype and boundary-position AUROC reuse the same human reference group; n includes those humans.",
+  "id_ood_ci95": {
+    "ID": {
+      "sentence_f1": {
+        "estimate": 0.8261102193686464,
+        "ci95": [
+          0.7921607936136055,
+          0.8574528601361249
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "mae": {
+        "estimate": 1.3333333333333333,
+        "ci95": [
+          1.0781115301724138,
+          1.6446414289522795
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.7732696897374701,
+        "ci95": [
+          0.7334788288188768,
+          0.8155419014642316
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "acc_at_0": {
+        "estimate": 0.31666666666666665,
+        "ci95": [
+          0.2292879157110092,
+          0.39450144857556735
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "acc_at_1": {
+        "estimate": 0.675,
+        "ci95": [
+          0.5826086956521739,
+          0.753968253968254
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "acc_at_2": {
+        "estimate": 0.8666666666666667,
+        "ci95": [
+          0.796606419679016,
+          0.9224955277280859
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    },
+    "OOD": {
+      "sentence_f1": {
+        "estimate": 0.9182131712924947,
+        "ci95": [
+          0.9077075451829775,
+          0.9287792273469988
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "mae": {
+        "estimate": 1.7110552763819096,
+        "ci95": [
+          1.4937573123850911,
+          1.9271866725507503
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.7333333333333333,
+        "ci95": [
+          0.6872908772629572,
+          0.7836131676361714
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "acc_at_0": {
+        "estimate": 0.30904522613065327,
+        "ci95": [
+          0.2624807098765432,
+          0.3561060130403284
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "acc_at_1": {
+        "estimate": 0.6155778894472361,
+        "ci95": [
+          0.5661362466848752,
+          0.6639784946236559
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "acc_at_2": {
+        "estimate": 0.7788944723618091,
+        "ci95": [
+          0.7375319881889764,
+          0.8212603519668736
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "length_tokens": {
+    "250-450": {
+      "n_docs": 668,
+      "n_mixed": 275,
+      "n_pure": 393,
+      "n_sentences": 8641,
+      "sentence_f1": 0.9099363186091176,
+      "mae": 1.6727272727272726,
+      "pure_doc_accuracy": 0.7811704834605598,
+      "acc_at_0": 0.31272727272727274,
+      "acc_at_1": 0.6254545454545455,
+      "acc_at_2": 0.7890909090909091
+    },
+    "<250": {
+      "n_docs": 437,
+      "n_mixed": 181,
+      "n_pure": 256,
+      "n_sentences": 3650,
+      "sentence_f1": 0.8572829818538499,
+      "mae": 1.4751381215469612,
+      "pure_doc_accuracy": 0.6953125,
+      "acc_at_0": 0.287292817679558,
+      "acc_at_1": 0.6132596685082873,
+      "acc_at_2": 0.8287292817679558
+    },
+    ">450": {
+      "n_docs": 132,
+      "n_mixed": 62,
+      "n_pure": 70,
+      "n_sentences": 2410,
+      "sentence_f1": 0.9110539845758355,
+      "mae": 1.8387096774193548,
+      "pure_doc_accuracy": 0.8428571428571429,
+      "acc_at_0": 0.3709677419354839,
+      "acc_at_1": 0.6935483870967742,
+      "acc_at_2": 0.7580645161290323
+    }
+  },
+  "boundary_position": {
+    "0.4-0.6": {
+      "n_docs": 179,
+      "n_mixed": 179,
+      "n_pure": 0,
+      "n_sentences": 2053,
+      "sentence_f1": 0.8549397590361446,
+      "mae": 1.681564245810056,
+      "pure_doc_accuracy": null,
+      "acc_at_0": 0.3407821229050279,
+      "acc_at_1": 0.6759776536312849,
+      "acc_at_2": 0.7821229050279329
+    },
+    "<0.4": {
+      "n_docs": 204,
+      "n_mixed": 204,
+      "n_pure": 0,
+      "n_sentences": 2611,
+      "sentence_f1": 0.919290817676634,
+      "mae": 1.446078431372549,
+      "pure_doc_accuracy": null,
+      "acc_at_0": 0.30392156862745096,
+      "acc_at_1": 0.6225490196078431,
+      "acc_at_2": 0.8480392156862745
+    },
+    ">0.6": {
+      "n_docs": 135,
+      "n_mixed": 135,
+      "n_pure": 0,
+      "n_sentences": 1638,
+      "sentence_f1": 0.7562189054726368,
+      "mae": 1.8148148148148149,
+      "pure_doc_accuracy": null,
+      "acc_at_0": 0.2814814814814815,
+      "acc_at_1": 0.5777777777777777,
+      "acc_at_2": 0.7481481481481481
+    }
+  },
+  "baseline_half": {
+    "n_docs": 1237,
+    "n_mixed": 518,
+    "n_pure": 719,
+    "n_sentences": 14701,
+    "sentence_f1": 0.6574055957738212,
+    "mae": 2.030888030888031,
+    "pure_doc_accuracy": 0.0,
+    "acc_at_0": 0.1583011583011583,
+    "acc_at_1": 0.4613899613899614,
+    "acc_at_2": 0.6872586872586872
+  },
+  "baseline_train_median": {
+    "ratio": 0.5,
+    "n_docs": 1237,
+    "n_mixed": 518,
+    "n_pure": 719,
+    "n_sentences": 14701,
+    "sentence_f1": 0.6574055957738212,
+    "mae": 2.030888030888031,
+    "pure_doc_accuracy": 0.0,
+    "acc_at_0": 0.1583011583011583,
+    "acc_at_1": 0.4613899613899614,
+    "acc_at_2": 0.6872586872586872
+  }
+}

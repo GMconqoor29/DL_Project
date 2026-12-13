@@ -1,0 +1,32 @@
+{
+  "commit": "dcfe6f0",
+  "data_version": "data-v1",
+  "evaluator_sha256": {
+    "metrics.py": "06ae34ec9446ed6ad0ed3de06e70af7852bce65a3b4334088fdba6a4bf819966",
+    "bootstrap.py": "9842781f9bd8627243f965b0275bf000a98edbfea1dc9f27162c86f68627bce6",
+    "evaluate.py": "2f0b8ea9b3d77e395183640386cb293273e75b942818fa86470fee2e1be389f5"
+  },
+  "thresholds": {
+    "youden": 0.9757161305979631,
+    "low_fpr": 0.9813464782682387,
+    "target_fpr": 0.01
+  },
+  "provenance": {
+    "val_data": {
+      "path": "/kaggle/working/DL_Project_TV5/data/processed/val.jsonl",
+      "sha256": "5b3d97fed4590111f8f12e591353b74350fbb378ef495081ef6878f94e311b13"
+    },
+    "val_preds": {
+      "path": "/kaggle/working/DL_Project_TV5/data/preds/phobert_doc_seed43_val.jsonl",
+      "sha256": "153e7b6b58bbd81944e802a2576c163aee7182558a3e6a57d875c0673054abfd"
+    },
+    "calib_data": {
+      "path": "/kaggle/working/DL_Project_TV5/data/calib/val_calib.jsonl",
+      "sha256": "f9b77848bbb58246e647f3e31392b4867b9464acc1ee993be3dd5c3d82b25a65"
+    },
+    "calib_preds": {
+      "path": "/kaggle/working/DL_Project_TV5/data/preds/phobert_doc_seed43_val_calib.jsonl",
+      "sha256": "a769bc8e090f74d3c02cb4244112ac94676050faf36ae5f1107fda375e018e57"
+    }
+  }
+}

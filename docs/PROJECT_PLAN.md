@@ -18,8 +18,14 @@ Bảng thay đổi so với plan v1 và lý do: xem **Phụ lục A**.
 | `data-v1` (Core + Calib + Stress ST1–ST3) | ✅ Đóng băng, trên HF `DLProject05/vi-mixed-ai-detection` | Số liệu thực tế: `data/README.md` |
 | C1 (schema dữ liệu) | ✅ Chốt | Mục 3.8 |
 | C2 (cache đặc trưng) | ⏳ TV2 chốt | Mục 3.9 |
-| C3 (file dự đoán) | ⏳ TV5 chốt | Mục 3.10 |
+| C3 (file dự đoán) | ✅ Đặc tả + validator TV5 (2026-12-13) | Mục 3.10; `src/evaluation/metrics.py`; chưa kiểm định toàn bộ artifact thật trên HF |
 | G1 (PhoGPT pair) | ⏳ TV2 | Mục 4.2 |
+
+**Cập nhật TV5, 2026-12-13:** đã có `boundary_phobert.py`, bộ metrics/bootstrap,
+CLI đánh giá và notebook Kaggle/Colab. **Cập nhật 2026-12-14:** đã huấn luyện Boundary
+seed 42, best epoch 4/7; ZIP có 96 báo cáo đánh giá và C3 Test đầy đủ. Xem
+`docs/TV5_HANDOVER.md`, `reports/TV5_IMPLEMENTATION_REPORT.md` và `reports/tv5_results/`.
+Chưa chạy đối chứng đảo nhãn hoặc nghiệm thu demo TV6; MAE Boundary kém baseline giữa bài.
 
 **Độ lệch của `data-v1` so với thiết kế (đã chấp nhận):**
 - Core **5,486** (thiết kế 5,490): Val 749, Test 1,237 (389 ID + 848 OOD); AI thuần 1,598, Mixed 2,348.

@@ -41,3 +41,5 @@ runs/
 # cache GIẢ cho sample_debug (nhỏ, commit để TV3/TV4 dùng ngay)
 !data/fake_cache/
 !data/fake_cache/**
+.venv-tv5/
+reports/tv5_verified/
