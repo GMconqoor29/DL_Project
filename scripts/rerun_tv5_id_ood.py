@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--data-dir', type=Path, default=ROOT/'data')
     parser.add_argument('--output-dir', type=Path, default=ROOT/'reports'/'tv5_corrected')
     parser.add_argument('--bootstrap', type=int, default=1000)
+    parser.add_argument('--reports-dir',type=Path,default=(ROOT/'reports/tv5_archive' if (ROOT/'reports/tv5_archive').exists() else ROOT/'data/reports/tv5'))
     args = parser.parse_args()
     test = args.data_dir/'processed'/'test.jsonl'
     train = args.data_dir/'processed'/'train.jsonl'
@@ -40,7 +41,7 @@ def main():
                 if '/' in name[len('data/preds/'):]:
                     raise ValueError('Unexpected nested prediction path')
                 (predictions/Path(name).name).write_bytes(z.read(name))
-    originals = ROOT/'reports'/'tv5_results'
+    originals = args.reports_dir
     manifest = dict(status='complete', reports=[], missing_optional=[])
     for old_path in sorted(originals.glob('*_test.json')):
         old = json.loads(old_path.read_text(encoding='utf-8'))

@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import random
 import hashlib
+import math
+import time
 
 import torch
 from torch import nn
@@ -150,9 +152,27 @@ class PhoBERTBoundary(nn.Module):
         return model.to(device).eval()
 
 
-def epoch(model, rows, optimizer=None, accumulation=1):
+def build_optimizer(model, encoder_lr=2e-5, head_lr=1e-3, weight_decay=.01):
+    """Explicit separate rates for pretrained encoder and freshly initialized head."""
+    return torch.optim.AdamW([
+        {'params': list(model.encoder.parameters()), 'lr': encoder_lr},
+        {'params': list(model.lstm.parameters()) + list(model.classifier.parameters()), 'lr': head_lr},
+    ], weight_decay=weight_decay)
+
+
+def linear_schedule(optimizer, total_steps, warmup_ratio=.1):
+    warmup = math.ceil(total_steps * warmup_ratio)
+    def scale(step):
+        if warmup and step < warmup:
+            return step / warmup
+        return max(0., (total_steps - step) / max(1, total_steps - warmup))
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, scale)
+
+
+def epoch(model, rows, optimizer=None, accumulation=1, scheduler=None, progress_every=0):
     model.train(optimizer is not None)
     total, count = 0., 0
+    started = time.monotonic()
     if optimizer:
         optimizer.zero_grad(set_to_none=True)
     for i, row in enumerate(rows):
@@ -169,9 +189,16 @@ def epoch(model, rows, optimizer=None, accumulation=1):
                 if (i + 1) % accumulation == 0 or i + 1 == len(rows):
                     nn.utils.clip_grad_norm_(model.parameters(), 1.)
                     optimizer.step()
+                    if scheduler is not None:
+                        scheduler.step()
                     optimizer.zero_grad(set_to_none=True)
         total += loss.item() * len(labels)
         count += len(labels)
+        if progress_every and ((i+1) % progress_every == 0 or i+1 == len(rows)):
+            elapsed = time.monotonic()-started
+            print(dict(phase='train' if optimizer else 'val', documents=i+1, total=len(rows),
+                       bce=total/count, elapsed_seconds=round(elapsed,1),
+                       remaining_seconds=round(elapsed/(i+1)*(len(rows)-i-1),1)), flush=True)
     return total / count
 
 
@@ -190,6 +217,10 @@ def main():
     train.add_argument('--patience', type=int, default=3)
     train.add_argument('--seed', type=int, default=42)
     train.add_argument('--lr', type=float, default=2e-5)
+    train.add_argument('--head-lr', type=float, default=1e-3)
+    train.add_argument('--weight-decay', type=float, default=.01)
+    train.add_argument('--warmup-ratio', type=float, default=.1)
+    train.add_argument('--progress-every', type=int, default=50)
     train.add_argument('--accumulation', type=int, default=4)
     train.add_argument('--window-size', type=int, default=5)
     train.add_argument('--window-batch-size', type=int, default=2)
@@ -212,6 +243,8 @@ def main():
         return
     if min(args.epochs, args.patience, args.accumulation, args.window_batch_size) < 1 or args.lr <= 0:
         parser.error('Training settings must be positive')
+    if args.head_lr <= 0 or args.weight_decay < 0 or not 0 <= args.warmup_ratio < 1 or args.progress_every < 0:
+        parser.error('Invalid head LR, weight decay, warmup ratio or progress interval')
     from transformers import AutoModel, AutoTokenizer
     from src.evaluation.metrics import align
     training, validation = load_jsonl(args.train), load_jsonl(args.val)
@@ -243,12 +276,13 @@ def main():
         encoder.gradient_checkpointing_enable()
     model = PhoBERTBoundary(encoder, AutoTokenizer.from_pretrained(args.backbone, use_fast=False),
                            window_size=args.window_size, window_batch_size=args.window_batch_size).to(args.device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    optimizer = build_optimizer(model, args.lr, args.head_lr, args.weight_decay)
+    scheduler = linear_schedule(optimizer, math.ceil(len(training)/args.accumulation)*args.epochs, args.warmup_ratio)
     best, stale, history = float('inf'), 0, []
     for index in range(args.epochs):
         rng.shuffle(training)
-        train_loss = epoch(model, training, optimizer, args.accumulation)
-        val_loss = epoch(model, validation)
+        train_loss = epoch(model, training, optimizer, args.accumulation, scheduler, args.progress_every)
+        val_loss = epoch(model, validation, progress_every=args.progress_every)
         history.append(dict(epoch=index+1, train_bce=train_loss, val_bce=val_loss))
         print(history[-1], flush=True)
         if val_loss < best:
@@ -259,6 +293,13 @@ def main():
                                   train_sha256=hashlib.sha256(args.train.read_bytes()).hexdigest(),
                                   val_sha256=hashlib.sha256(args.val.read_bytes()).hexdigest(),
                                   source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+            # Human-readable recipe is stored separately from weights and never selected on Test.
+            import json
+            args.checkpoint.with_suffix('.recipe.json').write_text(json.dumps(dict(
+                recipe='tv5-review-v2', encoder_lr=args.lr, head_lr=args.head_lr,
+                weight_decay=args.weight_decay, warmup_ratio=args.warmup_ratio,
+                accumulation=args.accumulation, seed=args.seed, selected_epoch=index+1,
+                best_val_bce=best), indent=2), encoding='utf-8')
         else:
             stale += 1
         if stale >= args.patience:

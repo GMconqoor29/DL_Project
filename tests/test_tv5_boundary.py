@@ -10,11 +10,24 @@ import sys
 import torch
 from transformers import BertConfig, BertModel, BertTokenizer
 
-from src.models.boundary_phobert import PhoBERTBoundary, build_windows, epoch
+from src.models.boundary_phobert import PhoBERTBoundary, build_windows, epoch, build_optimizer, linear_schedule
 from src.models.smoothing import step_decode
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_optimizer_groups_and_warmup_decay(self):
+        optimizer=build_optimizer(self.model,2e-5,1e-3,.01)
+        self.assertEqual([g['lr'] for g in optimizer.param_groups],[2e-5,1e-3])
+        ids=[id(p) for g in optimizer.param_groups for p in g['params']]
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertEqual(set(ids),{id(p) for p in self.model.parameters()})
+        scheduler=linear_schedule(optimizer,10,.2)
+        rates=[optimizer.param_groups[1]['lr']]
+        for _ in range(10):
+            optimizer.step();scheduler.step();rates.append(optimizer.param_groups[1]['lr'])
+        self.assertEqual(rates[0],0.)
+        self.assertEqual(rates[2],1e-3)
+        self.assertEqual(rates[-1],0.)
     def setUp(self):
         torch.manual_seed(42)
         torch.set_num_threads(1)

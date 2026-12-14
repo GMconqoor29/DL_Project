@@ -11,7 +11,8 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ['requirements-tv5.txt', 'src/models/boundary_phobert.py',
          'src/evaluation/metrics.py','src/evaluation/bootstrap.py','src/evaluation/evaluate.py',
-         'scripts/run_tv5.py','tests/test_tv5_evaluation.py','tests/test_tv5_boundary.py']
+         'scripts/run_tv5.py','scripts/compare_tv5_models.py','scripts/publish_tv5_handover.py','scripts/publish_tv5_reports.py',
+         'scripts/make_tv5_fake_predictions.py','tests/test_tv5_evaluation.py','tests/test_tv5_boundary.py']
 
 
 def main():
@@ -50,9 +51,11 @@ def main():
     markdown('## 1. Chạy debug trước\nFine-tune PhoBERT thật 1 epoch trên 20 mẫu debug; đây chỉ là kiểm tra pipeline, không phải benchmark.')
     code("subprocess.run([sys.executable,'scripts/run_tv5.py','train','--debug','--epochs','1','--seeds','42'],check=True)")
     markdown('## 2. Tải data-v1 và huấn luyện\nChỉ dùng Train/Val để chọn model. Nếu bị OOM, giảm `--window-batch-size` xuống 1 trong runner; gradient checkpointing đã bật. '
-             'Một seed là mặc định cho Boundary. Có thể thêm 43, 44 khi đủ quota GPU.')
+             'Bản review chạy sanity và đủ 3 seed 42/43/44; đây là các lượt train mới với recipe v2.')
     code("subprocess.run([sys.executable,'scripts/download_data.py','--subdir','processed','calib','stress_test','preds'],check=True)\n"
-         "SEEDS = ['42']\nsubprocess.run([sys.executable,'scripts/run_tv5.py','train','--epochs','10','--seeds',*SEEDS],check=True)")
+         "# Negative control first; no Test predictions or model selection from this run.\n"
+         "subprocess.run([sys.executable,'scripts/run_tv5.py','train','--shuffle-labels','--epochs','10','--seeds','42'],check=True)\n"
+         "SEEDS = ['42','43','44']\nsubprocess.run([sys.executable,'scripts/run_tv5.py','train','--epochs','10','--seeds',*SEEDS],check=True)")
     markdown('## 3. Đánh giá sau khi chốt model\nNgưỡng doc được chọn riêng từ Val core/Val-Calib. '
              'Bootstrap mặc định 1.000 lần theo tài liệu, phân tầng lớp. '
              'Runner đánh giá các model có đủ C3 và ghi rõ artifact thiếu trong `manifest.json`. '
@@ -64,16 +67,36 @@ def main():
          "    counts = {r['sample_id']:len(tokenizer.encode(ViTokenizer.tokenize(r['full_text']),add_special_tokens=False,truncation=False)) for r in load_jsonl(path)}\n"
          "    out = Path('data/token_counts')/(path.stem+'.json')\n    out.parent.mkdir(parents=True,exist_ok=True)\n    out.write_text(json.dumps(counts),encoding='utf-8')\n"
          "subprocess.run([sys.executable,'scripts/run_tv5.py','evaluate-all'],check=True)\n"
+         "for seed in SEEDS:\n    subprocess.run([sys.executable,'scripts/compare_tv5_models.py','--threshold-dir','reports/tv5_results','--boundary-model',f'phobert_boundary_seed{seed}_step','--output-dir',f'reports/tv5_comparisons/seed{seed}'],check=True)\n"
          "print(Path('reports/tv5_results/manifest.json').read_text(encoding='utf-8'))")
     markdown('## 4. Đóng gói bàn giao\nZIP có checkpoint, tokenizer, dự đoán và báo cáo. Không chứa token. '
              'Colab: tải bằng Files; Kaggle: Save Version/Save & Run All để giữ Output trước khi phiên GPU kết thúc. '
              'Không xem việc tạo notebook hay test encoder nhỏ là đã hoàn tất huấn luyện.')
     code("import zipfile\noutput = ROOT.parent/'tv5_handover.zip'\n"
          "with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as z:\n"
-         "    for folder in ['weights/phobert_boundary','data/preds','reports/tv5_results']:\n"
+         "    for folder in ['weights/phobert_boundary','data/preds','reports/tv5_results','reports/tv5_comparisons']:\n"
          "        for path in (ROOT/folder).rglob('*'):\n            if path.is_file():\n                z.write(path,path.relative_to(ROOT))\n"
          "    z.write(ROOT/'TV5_SOURCE_MANIFEST.json','TV5_SOURCE_MANIFEST.json')\n"
          "print('Download:',output)")
+    markdown('## 5. Bàn giao Hugging Face (chỉ khi có quyền ghi)\n'
+             'Cell này mặc định tắt. Token cần quyền ghi vào hai repo DLProject05, '
+             'không chỉ quyền đọc. Bật PUBLISH=True để upload checkpoint của seed '
+             'có Val BCE thấp nhất và C3/báo cáo; không chọn seed bằng Test. '
+             'Manifest trả về revision thật để TV6 tích hợp. Giữ Output ngay cả khi upload lỗi.')
+    code("PUBLISH = False\nif PUBLISH:\n"
+         "    candidates = []\n    for seed in SEEDS:\n"
+         "        recipe = json.loads((ROOT/f'weights/phobert_boundary/phobert_boundary_seed{seed}/best_model.recipe.json').read_text())\n"
+         "        candidates.append((recipe['best_val_bce'],int(seed)))\n"
+         "    selected_seed = min(candidates)[1]\n"
+         "    subprocess.run([sys.executable,'scripts/publish_tv5_handover.py','--handover',str(output),'--seed',str(selected_seed)],check=True)\n"
+         "    import shutil, tempfile\n    with tempfile.TemporaryDirectory() as staging:\n"
+         "        shutil.copytree('reports/tv5_results',Path(staging)/'results')\n"
+         "        shutil.copytree('reports/tv5_comparisons',Path(staging)/'results/comparisons')\n"
+         "        subprocess.run([sys.executable,'scripts/publish_tv5_reports.py','--reports-dir',str(Path(staging)/'results')],check=True)\n"
+         "    with zipfile.ZipFile(output,'a',compression=zipfile.ZIP_DEFLATED) as z:\n"
+         "        for name in ['hf_handover_manifest.json','hf_reports_manifest.json']:\n"
+         "            z.write(ROOT/'reports/tv5_results'/name,'reports/tv5_results/'+name)\n"
+         "else:\n    print('HF publishing skipped; configure write access and set PUBLISH=True when ready.')")
     notebook = dict(nbformat=4,nbformat_minor=5,metadata=dict(kernelspec=dict(display_name='Python 3',language='python',name='python3'),
                     language_info=dict(name='python'),accelerator='GPU'),cells=cells)
     for i, cell in enumerate(cells):

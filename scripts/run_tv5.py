@@ -70,7 +70,7 @@ def main():
               'test_iccies_commercial': args.data_dir/'stress_test'/'test_iccies_commercial.jsonl',
               'test_rewriting_robustness': args.data_dir/'stress_test'/'test_rewriting_robustness.jsonl'}
     models = args.models or sorted({p.name[:-len('_test.jsonl')] for p in args.preds_dir.glob('*_test.jsonl')})
-    models = [m for m in models if '_debug' not in m and '_shuffled' not in m]
+    models = [m for m in models if '_debug' not in m and '_shuffled' not in m and not m.startswith('fake_tv5_')]
     manifest = dict(commit=git_commit(), evaluated=[], missing=[], models=models)
     seed_reports = {}
     if not models:
