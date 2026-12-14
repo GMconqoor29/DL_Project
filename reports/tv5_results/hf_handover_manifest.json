@@ -1,0 +1,35 @@
+{
+  "model_repo": "DLProject05/vi-mixed-ai-weights",
+  "model_path": "phobert_boundary/best_model.pt",
+  "model_revision": "97bd0e77c80fb0295d40d097ca0a69f2d559365f",
+  "checkpoint_sha256": "0b98167bde41e5bc9ec309a76327d44d073d3cc1cb5653088d9e527a46d77031",
+  "seed": 42,
+  "dataset_repo": "DLProject05/vi-mixed-ai-detection",
+  "dataset_revision": "730f54bf2e3e4aac4927c15c3054e4c336e2aa77",
+  "dataset_commits": [
+    {
+      "revision": "7ad02bd17038d5d675554cdc292b7b04bf947552",
+      "files": [
+        "preds/phobert_boundary_seed42_raw_val.jsonl"
+      ]
+    },
+    {
+      "revision": "ce02fbdfaa4c1f6fe35acd2f746b9a4a588653fe",
+      "files": [
+        "preds/phobert_boundary_seed42_step_val.jsonl"
+      ]
+    },
+    {
+      "revision": "f0882490cbaf53f08381690bd1389b66099d94bd",
+      "files": [
+        "preds/phobert_boundary_seed42_raw_test.jsonl"
+      ]
+    },
+    {
+      "revision": "730f54bf2e3e4aac4927c15c3054e4c336e2aa77",
+      "files": [
+        "preds/phobert_boundary_seed42_step_test.jsonl"
+      ]
+    }
+  ]
+}

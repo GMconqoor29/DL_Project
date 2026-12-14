@@ -8,8 +8,10 @@ trong data-v1 theo `data/README.md`; không dựng lại hoặc thay đổi dữ
 
 Đã kiểm tra gói Kaggle `tv5_handover.zip` ngày 14/12/2026: checkpoint thật seed 42,
 7 epoch (best epoch 4), đủ 1.237 dự đoán Test raw/step và 96 báo cáo đánh giá.
-Kết quả nằm trong `reports/tv5_results/`. Checkpoint vẫn cần tích hợp và smoke test
-trên demo TV6; chưa công bố weights trên HF. PhoBERT Boundary có MAE kém baseline
+Kết quả tổng hợp nằm trong `reports/tv5_results/`. Checkpoint đã upload HF revision
+`97bd0e77c80fb0295d40d097ca0a69f2d559365f`, path `phobert_boundary/best_model.pt`.
+Smoke adapter Fast TV6 với model Doc + Boundary thật đạt 20/20 mẫu CPU;
+chưa nghiệm thu Docker/web UI. PhoBERT Boundary có MAE kém baseline
 cắt giữa bài, cần ghi rõ giới hạn này thay vì coi checkpoint là đã đạt chất lượng.
 
 ## Chạy trên Kaggle hoặc Colab
@@ -20,8 +22,8 @@ bản chụp code TV5 cục bộ nên không cần push GitHub trước khi ch�
 code, sinh lại bằng `python scripts/build_tv5_notebook.py`.
 
 Các cell lần lượt kiểm thử, debug trên 20 mẫu, tải dữ liệu/predictions, huấn luyện,
-đánh giá rồi đóng gói `tv5_handover.zip`. Mặc định một seed Boundary 42; thêm 43/44
-nếu còn quota. Dùng một GPU T4/P100; không cần hai GPU. Gradient checkpointing bật,
+đánh giá rồi đóng gói `tv5_handover.zip`. Bản review chạy sanity và ba seed
+Boundary 42/43/44 với recipe v2. Dùng một GPU T4/P100. Gradient checkpointing bật,
 window batch 2; nếu thiếu VRAM giảm xuống 1 trong `scripts/run_tv5.py`.
 
 Notebook dùng `requirements-tv5.txt` độc lập. Không cài chung `requirements.txt`

@@ -43,3 +43,7 @@ runs/
 !data/fake_cache/**
 .venv-tv5/
 reports/tv5_verified/
+reports/tv5_archive/
+reports/tv5_corrected/
+reports/tv5_comparisons/
+reports/tv5_publish/

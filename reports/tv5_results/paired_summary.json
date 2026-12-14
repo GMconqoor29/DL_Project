@@ -1,0 +1,280 @@
+{
+  "hybrid_lite_vs_phobert_doc": {
+    "accuracy": {
+      "estimate": 0.04446240905416332,
+      "ci95": [
+        0.025060630557801167,
+        0.06386418755052548
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "balanced_accuracy": {
+      "estimate": 0.055420188113413316,
+      "ci95": [
+        0.03310374352508175,
+        0.07696973827699005
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "macro_f1": {
+      "estimate": 0.05257166371822675,
+      "ci95": [
+        0.03107600994604487,
+        0.07444252825576458
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "ai_f1": {
+      "estimate": 0.03191130459698399,
+      "ci95": [
+        0.01748310736795338,
+        0.046211316186986824
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "tpr": {
+      "estimate": 0.03271537622682663,
+      "ci95": [
+        0.010877862595419927,
+        0.05452562704471098
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "fpr": {
+      "estimate": -0.078125,
+      "ci95": [
+        -0.11562499999999999,
+        -0.043671875000000054
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "auroc": {
+      "estimate": 0.05089626499454736,
+      "ci95": [
+        0.036739963876772065,
+        0.06493188556434022
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "tpr_low_fpr": {
+      "estimate": 0.2900763358778626,
+      "ci95": [
+        0.2551799345692476,
+        0.3271810250817885
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "fpr_low_fpr": {
+      "estimate": -0.0062499999999999995,
+      "ci95": [
+        -0.015625,
+        0.0
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  },
+  "hybrid_vs_phobert_doc": {
+    "accuracy": {
+      "estimate": -0.004850444624090566,
+      "ci95": [
+        -0.025060630557801167,
+        0.013763136620856943
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "balanced_accuracy": {
+      "estimate": 0.02419404307524542,
+      "ci95": [
+        0.004486266357688129,
+        0.0450375289667395
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "macro_f1": {
+      "estimate": 0.00328210672392637,
+      "ci95": [
+        -0.01750044962714649,
+        0.024671606765580025
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "ai_f1": {
+      "estimate": -0.008019575059903361,
+      "ci95": [
+        -0.02388449767301787,
+        0.006949921849813636
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "tpr": {
+      "estimate": -0.03598691384950925,
+      "ci95": [
+        -0.05997818974918212,
+        -0.013086150490730697
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "fpr": {
+      "estimate": -0.084375,
+      "ci95": [
+        -0.115625,
+        -0.04999999999999999
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "auroc": {
+      "estimate": 0.028625954198473247,
+      "ci95": [
+        0.01706707504089423,
+        0.03927966534896401
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "tpr_low_fpr": {
+      "estimate": 0.19083969465648853,
+      "ci95": [
+        0.1548527808069793,
+        0.2246455834242094
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "fpr_low_fpr": {
+      "estimate": 0.0,
+      "ci95": [
+        -0.0125,
+        0.0125
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  },
+  "seqxgpt_lite_step_vs_phobert_boundary_seed42_step": {
+    "sentence_f1": {
+      "estimate": 0.03165986499359996,
+      "ci95": [
+        0.017758013706869736,
+        0.045263889067602654
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "mae": {
+      "estimate": -0.7818532818532817,
+      "ci95": [
+        -1.0445516569200781,
+        -0.5161479822884172
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "pure_doc_accuracy": {
+      "estimate": -0.00834492350486793,
+      "ci95": [
+        -0.04823870013263951,
+        0.03400064030424157
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_0": {
+      "estimate": 0.1138996138996139,
+      "ci95": [
+        0.06237806958711332,
+        0.16767840593141797
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_1": {
+      "estimate": 0.16216216216216217,
+      "ci95": [
+        0.10937286543715846,
+        0.2178404542581918
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_2": {
+      "estimate": 0.1216216216216216,
+      "ci95": [
+        0.0697797474132685,
+        0.17087378640776696
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  },
+  "seqxgpt_step_vs_phobert_boundary_seed42_step": {
+    "sentence_f1": {
+      "estimate": 0.03027890782007847,
+      "ci95": [
+        0.015697080263713515,
+        0.043495422546521854
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "mae": {
+      "estimate": -0.6544401544401544,
+      "ci95": [
+        -0.9015748031496063,
+        -0.4164908583651814
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "pure_doc_accuracy": {
+      "estimate": 0.01947148817802502,
+      "ci95": [
+        -0.01637275972266347,
+        0.05941095687031398
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_0": {
+      "estimate": 0.019305019305019322,
+      "ci95": [
+        -0.030079451937973477,
+        0.06981361055138302
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_1": {
+      "estimate": 0.07335907335907332,
+      "ci95": [
+        0.015793091596494262,
+        0.1330829675411424
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_2": {
+      "estimate": 0.10424710424710426,
+      "ci95": [
+        0.05132564712651727,
+        0.15790489737858152
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  }
+}

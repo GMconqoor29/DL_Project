@@ -89,14 +89,39 @@ paired bootstrap trực tiếp PhoBERT Boundary với SeqXGPT trong gói này.
 ## Chưa chạy / còn phụ thuộc
 
 - Đối chứng nhãn xáo trộn thật.
-- Paired bootstrap trực tiếp giữa PhoBERT Boundary và SeqXGPT; so sánh Doc giữa model.
+- Recipe v2 đủ ba seed Boundary 42/43/44 (hiện mới chuẩn bị notebook và test code).
 - Phân tích lỗi định tính và hoàn thiện nội dung báo cáo đồ án.
-- Công bố checkpoint lên HF với revision thật và tích hợp trên nhánh TV6.
-- Kiểm thử Fast với model thật, Docker, latency và RAM.
+- Nghiệm thu Docker/web UI, auto-registration Fast và độ ổn định RAM trong phiên dài.
+
+## Xử lý review — kết quả bổ sung thực tế
+
+- **Problem 1:** chạy lại 30 báo cáo Core Test trên dữ liệu gốc theo eval_track;
+  ID=389/170 Người, OOD=848/150 Người. Giữ nguyên C3, ngưỡng Val; xác nhận hash
+  Test/C3 và toàn bộ metric overall không đổi. 66 Stress reports không liên quan
+  lỗi chia nhóm được giữ nguyên. Breakdown token được tính từ tokenizer PhoBERT.
+- **HF bàn giao:** checkpoint model revision `97bd0e77c80fb0295d40d097ca0a69f2d559365f`,
+  path `phobert_boundary/best_model.pt`. Bốn C3 Val/Test raw/step được upload bằng
+  bốn commit riêng, cuối cùng `730f54bf2e3e4aac4927c15c3054e4c336e2aa77`.
+- **Paired bootstrap 1.000 lần:** Hybrid - PhoBERT Doc, AUROC delta 0.02863,
+  CI95 [0.01707,0.03928]; Hybrid Lite delta 0.05090, CI95 [0.03674,0.06493].
+  Macro-F1 Hybrid delta 0.00328, CI95 [-0.01750,0.02467], không rõ cải thiện.
+- SeqXGPT step - PhoBERT Boundary step, MAE delta -0.65444 câu,
+  CI95 [-0.90157,-0.41649]; SeqXGPT Lite delta -0.78185,
+  CI95 [-1.04455,-0.51615]. Chênh lệch MAE đều có CI không chứa 0.
+  Đây là kết quả trên bộ artifact/seed hiện có, không phải kết luận nhiều seed Boundary.
+- **Fast smoke thật:** TV6 source revision `47ffde5f0454ae24af79e18286278626004638ef`,
+  adapter Fast với checkpoint TV3 và TV5 thật, CPU, 20/20 mẫu đạt. Tổng 132.406 giây
+  gồm tải/khởi tạo trong lượt kiểm thử; median request sau lượt đầu 2.079 giây.
+  RSS sau request đầu/cuối khoảng 2002/2056 MiB. Đây không phải kiểm định không rò
+  bộ nhớ dài hạn, không đại diện cho mọi máy và không xác nhận Docker/web UI.
+- **Test code mới:** 24 tests và 29 subtests đạt. Có test LR riêng cho encoder/head,
+  warmup/decay và regression ID/OOD. CLI C3 giả tạo/kiểm định đủ 20 mẫu.
+- **Rút gọn Git:** báo cáo chi tiết chuyển sang HF; Git chỉ giữ bảng chính,
+  paired summary, manifest/revision và báo cáo kỹ thuật. Bản ZIP/local archive vẫn giữ.
 
 ## Bước tiếp theo
 
-Bàn giao checkpoint thật từ ZIP cho TV6, chạy smoke Fast 20 mẫu và kiểm tra vận hành.
-Hoàn thiện các đối chứng/so sánh còn thiếu và ghi rõ hạn chế chất lượng Boundary.
+TV6 dùng revision HF thật để tích hợp auto-registration và kiểm tra Docker/web UI.
+Chạy notebook review để bổ sung sanity/3 seed recipe v2, không chọn model bằng Test.
 
 Chi tiết lệnh và giao diện tích hợp: `docs/TV5_HANDOVER.md`.

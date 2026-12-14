@@ -1,0 +1,206 @@
+{
+  "repo": "DLProject05/vi-mixed-ai-detection",
+  "root": "reports/tv5/",
+  "commits": [
+    {
+      "revision": "3407990bfe1e10904d1939d960e7f622aab4e838",
+      "files": [
+        "reports/tv5/comparisons/hybrid_lite_vs_phobert_doc.json",
+        "reports/tv5/comparisons/hybrid_vs_phobert_doc.json",
+        "reports/tv5/comparisons/seqxgpt_lite_step_vs_phobert_boundary_seed42_step.json",
+        "reports/tv5/comparisons/seqxgpt_step_vs_phobert_boundary_seed42_step.json",
+        "reports/tv5/hybrid_lite_test.json",
+        "reports/tv5/hybrid_lite_test_iccies_commercial.json",
+        "reports/tv5/hybrid_lite_test_rewriting_robustness.json",
+        "reports/tv5/hybrid_lite_test_vtp_domain.json",
+        "reports/tv5/hybrid_lite_thresholds.json",
+        "reports/tv5/hybrid_seed42_test.json"
+      ]
+    },
+    {
+      "revision": "9833ca29312c520d91c47d5aecb83f04ddd2ce7d",
+      "files": [
+        "reports/tv5/hybrid_seed42_test_iccies_commercial.json",
+        "reports/tv5/hybrid_seed42_test_rewriting_robustness.json",
+        "reports/tv5/hybrid_seed42_test_vtp_domain.json",
+        "reports/tv5/hybrid_seed42_thresholds.json",
+        "reports/tv5/hybrid_seed43_test.json",
+        "reports/tv5/hybrid_seed43_test_iccies_commercial.json",
+        "reports/tv5/hybrid_seed43_test_rewriting_robustness.json",
+        "reports/tv5/hybrid_seed43_test_vtp_domain.json",
+        "reports/tv5/hybrid_seed43_thresholds.json",
+        "reports/tv5/hybrid_seed44_test.json"
+      ]
+    },
+    {
+      "revision": "a3adb7058712d3a995733ae95884e419a42fb8e9",
+      "files": [
+        "reports/tv5/hybrid_seed44_test_iccies_commercial.json",
+        "reports/tv5/hybrid_seed44_test_rewriting_robustness.json",
+        "reports/tv5/hybrid_seed44_test_vtp_domain.json",
+        "reports/tv5/hybrid_seed44_thresholds.json",
+        "reports/tv5/hybrid_test.json",
+        "reports/tv5/hybrid_test_iccies_commercial.json",
+        "reports/tv5/hybrid_test_rewriting_robustness.json",
+        "reports/tv5/hybrid_test_vtp_domain.json",
+        "reports/tv5/hybrid_thresholds.json",
+        "reports/tv5/manifest.json"
+      ]
+    },
+    {
+      "revision": "e73e3a854886894573d1724096f4f5f361a1eb1a",
+      "files": [
+        "reports/tv5/phobert_boundary_seed42_raw_test.json",
+        "reports/tv5/phobert_boundary_seed42_step_test.json",
+        "reports/tv5/phobert_doc_seed42_test.json",
+        "reports/tv5/phobert_doc_seed42_test_iccies_commercial.json",
+        "reports/tv5/phobert_doc_seed42_test_rewriting_robustness.json",
+        "reports/tv5/phobert_doc_seed42_test_vtp_domain.json",
+        "reports/tv5/phobert_doc_seed42_thresholds.json",
+        "reports/tv5/phobert_doc_seed43_test.json",
+        "reports/tv5/phobert_doc_seed43_test_iccies_commercial.json",
+        "reports/tv5/phobert_doc_seed43_test_rewriting_robustness.json"
+      ]
+    },
+    {
+      "revision": "7cc49d9e391cf80be822406eae45eed432934b92",
+      "files": [
+        "reports/tv5/phobert_doc_seed43_test_vtp_domain.json",
+        "reports/tv5/phobert_doc_seed43_thresholds.json",
+        "reports/tv5/phobert_doc_seed44_test.json",
+        "reports/tv5/phobert_doc_seed44_test_iccies_commercial.json",
+        "reports/tv5/phobert_doc_seed44_test_rewriting_robustness.json",
+        "reports/tv5/phobert_doc_seed44_test_vtp_domain.json",
+        "reports/tv5/phobert_doc_seed44_thresholds.json",
+        "reports/tv5/phobert_doc_test.json",
+        "reports/tv5/phobert_doc_test_iccies_commercial.json",
+        "reports/tv5/phobert_doc_test_rewriting_robustness.json"
+      ]
+    },
+    {
+      "revision": "60426669e3fc8ac4fb0c5dccf75f49efb9525b2f",
+      "files": [
+        "reports/tv5/phobert_doc_test_vtp_domain.json",
+        "reports/tv5/phobert_doc_thresholds.json",
+        "reports/tv5/qlora-qwen15b_test.json",
+        "reports/tv5/qlora-qwen15b_test_iccies_commercial.json",
+        "reports/tv5/qlora-qwen15b_test_rewriting_robustness.json",
+        "reports/tv5/qlora-qwen15b_test_vtp_domain.json",
+        "reports/tv5/qlora-qwen15b_thresholds.json",
+        "reports/tv5/rerun_manifest.json",
+        "reports/tv5/review_manifest.json",
+        "reports/tv5/seed_summary.json"
+      ]
+    },
+    {
+      "revision": "7e22d5ad436cf4539d548b80fb855e9c8952ab7b",
+      "files": [
+        "reports/tv5/seqxgpt_lite_moving_avg_test.json",
+        "reports/tv5/seqxgpt_lite_raw_test.json",
+        "reports/tv5/seqxgpt_lite_step_test.json",
+        "reports/tv5/seqxgpt_moving_avg_test.json",
+        "reports/tv5/seqxgpt_raw_test.json",
+        "reports/tv5/seqxgpt_step_test.json",
+        "reports/tv5/source_manifest.json",
+        "reports/tv5/stat_lgbm_phogpt4b_test.json",
+        "reports/tv5/stat_lgbm_phogpt4b_test_iccies_commercial.json",
+        "reports/tv5/stat_lgbm_phogpt4b_test_rewriting_robustness.json"
+      ]
+    },
+    {
+      "revision": "a3eed2a53b5e40fd0c77ef9e9a39ba478b538a9a",
+      "files": [
+        "reports/tv5/stat_lgbm_phogpt4b_test_vtp_domain.json",
+        "reports/tv5/stat_lgbm_phogpt4b_thresholds.json",
+        "reports/tv5/stat_logreg_phogpt4b_test.json",
+        "reports/tv5/stat_logreg_phogpt4b_test_iccies_commercial.json",
+        "reports/tv5/stat_logreg_phogpt4b_test_rewriting_robustness.json",
+        "reports/tv5/stat_logreg_phogpt4b_test_vtp_domain.json",
+        "reports/tv5/stat_logreg_phogpt4b_thresholds.json",
+        "reports/tv5/training_history_seed42.json",
+        "reports/tv5/zs-binoculars-phogpt4b_test.json",
+        "reports/tv5/zs-binoculars-phogpt4b_test_iccies_commercial.json"
+      ]
+    },
+    {
+      "revision": "a750afa61970c3a08f4bb041aaaec2496e87d8a1",
+      "files": [
+        "reports/tv5/zs-binoculars-phogpt4b_test_rewriting_robustness.json",
+        "reports/tv5/zs-binoculars-phogpt4b_test_vtp_domain.json",
+        "reports/tv5/zs-binoculars-phogpt4b_thresholds.json",
+        "reports/tv5/zs-binoculars-qwen05b_test.json",
+        "reports/tv5/zs-binoculars-qwen05b_test_iccies_commercial.json",
+        "reports/tv5/zs-binoculars-qwen05b_test_rewriting_robustness.json",
+        "reports/tv5/zs-binoculars-qwen05b_test_vtp_domain.json",
+        "reports/tv5/zs-binoculars-qwen05b_thresholds.json",
+        "reports/tv5/zs-entropy-phogpt4b_test.json",
+        "reports/tv5/zs-entropy-phogpt4b_test_iccies_commercial.json"
+      ]
+    },
+    {
+      "revision": "3cf38e369e388babcede3865707c69b813125ebb",
+      "files": [
+        "reports/tv5/zs-entropy-phogpt4b_test_rewriting_robustness.json",
+        "reports/tv5/zs-entropy-phogpt4b_test_vtp_domain.json",
+        "reports/tv5/zs-entropy-phogpt4b_thresholds.json",
+        "reports/tv5/zs-entropy-qwen05b_test.json",
+        "reports/tv5/zs-entropy-qwen05b_test_iccies_commercial.json",
+        "reports/tv5/zs-entropy-qwen05b_test_rewriting_robustness.json",
+        "reports/tv5/zs-entropy-qwen05b_test_vtp_domain.json",
+        "reports/tv5/zs-entropy-qwen05b_thresholds.json",
+        "reports/tv5/zs-fastdetectgpt-phogpt4b_test.json",
+        "reports/tv5/zs-fastdetectgpt-phogpt4b_test_iccies_commercial.json"
+      ]
+    },
+    {
+      "revision": "fe90e4ad553935cb82850c5e794a6fcd2ceb51b0",
+      "files": [
+        "reports/tv5/zs-fastdetectgpt-phogpt4b_test_rewriting_robustness.json",
+        "reports/tv5/zs-fastdetectgpt-phogpt4b_test_vtp_domain.json",
+        "reports/tv5/zs-fastdetectgpt-phogpt4b_thresholds.json",
+        "reports/tv5/zs-fastdetectgpt-qwen05b_test.json",
+        "reports/tv5/zs-fastdetectgpt-qwen05b_test_iccies_commercial.json",
+        "reports/tv5/zs-fastdetectgpt-qwen05b_test_rewriting_robustness.json",
+        "reports/tv5/zs-fastdetectgpt-qwen05b_test_vtp_domain.json",
+        "reports/tv5/zs-fastdetectgpt-qwen05b_thresholds.json",
+        "reports/tv5/zs-likelihood-phogpt4b_test.json",
+        "reports/tv5/zs-likelihood-phogpt4b_test_iccies_commercial.json"
+      ]
+    },
+    {
+      "revision": "4b6a488be75ac09ff8ef455724e6e703bdc13104",
+      "files": [
+        "reports/tv5/zs-likelihood-phogpt4b_test_rewriting_robustness.json",
+        "reports/tv5/zs-likelihood-phogpt4b_test_vtp_domain.json",
+        "reports/tv5/zs-likelihood-phogpt4b_thresholds.json",
+        "reports/tv5/zs-likelihood-qwen05b_test.json",
+        "reports/tv5/zs-likelihood-qwen05b_test_iccies_commercial.json",
+        "reports/tv5/zs-likelihood-qwen05b_test_rewriting_robustness.json",
+        "reports/tv5/zs-likelihood-qwen05b_test_vtp_domain.json",
+        "reports/tv5/zs-likelihood-qwen05b_thresholds.json",
+        "reports/tv5/zs-logrank-phogpt4b_test.json",
+        "reports/tv5/zs-logrank-phogpt4b_test_iccies_commercial.json"
+      ]
+    },
+    {
+      "revision": "7566105acbb201df43f416fef446073675a7d493",
+      "files": [
+        "reports/tv5/zs-logrank-phogpt4b_test_rewriting_robustness.json",
+        "reports/tv5/zs-logrank-phogpt4b_test_vtp_domain.json",
+        "reports/tv5/zs-logrank-phogpt4b_thresholds.json",
+        "reports/tv5/zs-logrank-qwen05b_test.json",
+        "reports/tv5/zs-logrank-qwen05b_test_iccies_commercial.json",
+        "reports/tv5/zs-logrank-qwen05b_test_rewriting_robustness.json",
+        "reports/tv5/zs-logrank-qwen05b_test_vtp_domain.json",
+        "reports/tv5/zs-logrank-qwen05b_thresholds.json"
+      ]
+    },
+    {
+      "revision": "cf3fd8b2564efdd245e201e67b470c4f7f22d3cd",
+      "files": [
+        "reports/tv5/fast_real_smoke.json"
+      ]
+    }
+  ],
+  "revision": "cf3fd8b2564efdd245e201e67b470c4f7f22d3cd"
+}

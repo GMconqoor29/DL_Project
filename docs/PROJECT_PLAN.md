@@ -25,7 +25,10 @@ Bảng thay đổi so với plan v1 và lý do: xem **Phụ lục A**.
 CLI đánh giá và notebook Kaggle/Colab. **Cập nhật 2026-12-14:** đã huấn luyện Boundary
 seed 42, best epoch 4/7; ZIP có 96 báo cáo đánh giá và C3 Test đầy đủ. Xem
 `docs/TV5_HANDOVER.md`, `reports/TV5_IMPLEMENTATION_REPORT.md` và `reports/tv5_results/`.
-Chưa chạy đối chứng đảo nhãn hoặc nghiệm thu demo TV6; MAE Boundary kém baseline giữa bài.
+Đã sửa và chạy lại 30 báo cáo Core ID/OOD; 4 paired comparisons thật; checkpoint/C3
+và báo cáo được lưu HF theo manifest. Fast adapter CPU thật đạt 20/20 mẫu.
+Chưa chạy recipe v2/sanity/đủ 3 seed hoặc nghiệm thu Docker/web UI; MAE Boundary
+recipe gốc vẫn kém baseline giữa bài. Xem `docs/TV5_REVIEW_FOLLOWUP.md`.
 
 **Độ lệch của `data-v1` so với thiết kế (đã chấp nhận):**
 - Core **5,486** (thiết kế 5,490): Val 749, Test 1,237 (389 ID + 848 OOD); AI thuần 1,598, Mixed 2,348.
