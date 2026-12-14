@@ -19,6 +19,7 @@ data/processed/
 data/calib/
 data/stress_test/
 data/features_cache/
+data/token_counts/
 preds/
 data/qc/*
 !data/qc/qc_report.json
