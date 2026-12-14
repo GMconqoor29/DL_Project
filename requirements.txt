@@ -1,5 +1,5 @@
 # Shared training-compatible environment (TV2/TV3 use Transformers 4.47.1).
-# Docker CPU uses requirements-lite.txt in its own image to keep Lite isolated.
+# Docker CPU Fast uses this set; Lite uses requirements-lite.txt separately.
 torch==2.6.0
 transformers==4.47.1
 huggingface_hub==0.36.0

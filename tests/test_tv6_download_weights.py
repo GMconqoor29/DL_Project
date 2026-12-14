@@ -45,15 +45,18 @@ class DownloadWeightsTest(unittest.TestCase):
         self.assertEqual(self.manifest["artifacts"]["phobert_doc"]["path"], "phobert_doc/best_model.pt")
         self.assertEqual(self.manifest["artifacts"]["hybrid_lite"]["path"], "hybrid_lite_qwen05b/best_model.pt")
         self.assertEqual(self.manifest["artifacts"]["hybrid"]["path"], "hybrid_phogpt4b/best_model.pt")
-        self.assertIsNone(self.manifest["artifacts"]["phobert_boundary"]["path"])
+        self.assertEqual(self.manifest["artifacts"]["phobert_boundary"]["path"], "phobert_boundary/best_model.pt")
+        self.assertEqual(self.manifest["artifacts"]["phobert_boundary"]["revision"], "97bd0e77c80fb0295d40d097ca0a69f2d559365f")
+        self.assertEqual(self.manifest["artifacts"]["phobert_boundary"]["sha256"], "0b98167bde41e5bc9ec309a76327d44d073d3cc1cb5653088d9e527a46d77031")
 
     def test_inventory_resolves_main_and_pinned_revision(self):
         api = FakeApi({
             "a" * 40: [repo_file("future/best_model.pt")],
             self.tv4_revision: [repo_file("seqxgpt_lite_qwen05b/best_model.pt")],
+            "97bd0e77c80fb0295d40d097ca0a69f2d559365f": [repo_file("phobert_boundary/best_model.pt")],
         })
         found = weights.inspect_revisions(api, self.manifest, token=None)
-        self.assertEqual(api.revisions, ["main", self.tv4_revision])
+        self.assertEqual(api.revisions, ["main", self.tv4_revision, "97bd0e77c80fb0295d40d097ca0a69f2d559365f"])
         self.assertIn("seqxgpt_lite_qwen05b/best_model.pt", found[self.tv4_revision][1])
 
     def test_missing_mapping_blocks_download(self):
@@ -117,6 +120,25 @@ class DownloadWeightsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             with patch.dict("os.environ", {"HF_TOKEN": ""}):
                 self.assertIsNone(weights.read_token(Path(temp) / "missing.env"))
+
+    def test_boundary_digest_mismatch_blocks_result(self):
+        key = "phobert_boundary"
+        artifact = self.manifest["artifacts"][key]
+        revision = artifact["revision"]
+        checkpoint = artifact["path"]
+        inventories = {revision: (revision, {checkpoint: repo_file(checkpoint)})}
+        with tempfile.TemporaryDirectory() as temp:
+            snapshot = Path(temp) / "snapshot"
+
+            def fake_download(**kwargs):
+                local = snapshot / checkpoint
+                local.parent.mkdir(parents=True, exist_ok=True)
+                local.write_bytes(b"data")
+                return str(snapshot)
+
+            with patch.object(weights, "snapshot_download", side_effect=fake_download):
+                with self.assertRaisesRegex(weights.DownloadError, "SHA-256"):
+                    weights.download_selected(self.manifest, [key], inventories, Path(temp) / "cache", None)
 
 
 if __name__ == "__main__":

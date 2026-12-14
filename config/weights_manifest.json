@@ -8,8 +8,9 @@
     },
     "phobert_boundary": {
       "description": "PhoBERT Boundary cho Fast",
-      "path": null,
-      "revision": null
+      "path": "phobert_boundary/best_model.pt",
+      "revision": "97bd0e77c80fb0295d40d097ca0a69f2d559365f",
+      "sha256": "0b98167bde41e5bc9ec309a76327d44d073d3cc1cb5653088d9e527a46d77031"
     },
     "hybrid_lite": {
       "description": "Hybrid Lite cho Lite",

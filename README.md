@@ -53,7 +53,7 @@ python -m pip install -r requirements.txt -r requirements-tv3.txt
 python -m app.main --dev
 ```
 
-Mở `http://localhost:7860`. `--dev` chỉ thêm predictor mô phỏng để thử giao diện; kết quả có nhãn mô phỏng và không phải suy luận model. Bỏ `--dev` để chạy giao diện thật. UI chỉ cho chọn mode đã có tài nguyên và predictor đăng ký; hiện Fast chưa thể chọn do thiếu TV5. Lite cần môi trường riêng với `requirements-lite.txt`; Full cần môi trường GPU với `requirements-full.txt`, không cài hai bộ này chồng lên môi trường Fast.
+Mở `http://localhost:7860`. `--dev` chỉ thêm predictor mô phỏng để thử giao diện; kết quả có nhãn mô phỏng và không phải suy luận model. Bỏ `--dev` để chạy giao diện thật. UI chỉ cho chọn mode đã có tài nguyên và predictor đăng ký; Fast cần đủ hai checkpoint, nhưng có thể dùng cấu hình và tokenizer nhúng trong checkpoint Boundary khi không có snapshot PhoBERT riêng. Lite cần môi trường riêng với `requirements-lite.txt`; Full cần môi trường GPU với `requirements-full.txt`, không cài hai bộ này chồng lên môi trường Fast.
 
 Nếu kho weights riêng tư, sao chép `.env.example` thành `.env`, điền `HF_TOKEN` có quyền đọc `DLProject05/vi-mixed-ai-weights`. Có thể đặt biến môi trường `HF_TOKEN` thay cho `.env`; biến môi trường được ưu tiên. Backbone riêng tư cũng cần token có quyền tương ứng. Không commit `.env` hoặc in token ra log. Với Docker Compose, `.env` được đọc khi tạo container; chạy lại container sau khi sửa token.
 
@@ -72,9 +72,13 @@ Lệnh `--list` chỉ kiểm tra file trên Hub. Mỗi lệnh `--mode` chỉ t�
 
 `app/inference_pipeline.py` đã có `FastPredictor`: nó dùng `DocClassifierPredictor` của TV3 với tokenizer PhoBERT, pyvi, cấu hình cửa sổ và ngưỡng `val_youden_thr` trong checkpoint; nhận xác suất từng câu từ PhoBERT Boundary của TV5; sau đó gọi `step_decode` của TV4. Adapter yêu cầu Boundary là một `torch.nn.Module` có `predict_sentences(sentences) -> BoundaryPrediction(sentences, sent_probs)`. Model chạy trên CPU ở eval mode; danh sách câu trả về phải giống hệt đầu vào.
 
-Hiện chưa có `src/models/boundary_phobert.py` và `phobert_boundary` chưa có đường dẫn checkpoint trong `config/weights_manifest.json`. Vì vậy chưa đăng ký predictor Fast và Gradio không hiển thị Fast. Sau khi TV5 bàn giao source, checkpoint và API suy luận, cần nối loader thật vào adapter, xác minh ngưỡng/tiền xử lý TV5, rồi mới đăng ký predictor. Checkpoint TV3 `phobert_doc/best_model.pt` đã được xác minh tại revision trong manifest; ngưỡng lưu trong checkpoint là `val_youden_thr = 0.9757161305979631` (Val Youden). Nếu TV5 bàn giao ngưỡng chính thức khác cho demo, cần đối chiếu trước khi bật Fast.
+Source TV5 `src/models/boundary_phobert.py` đã được tích hợp từ commit `b34d70d`; checkpoint Boundary được pin tại revision `97bd0e77c80fb0295d40d097ca0a69f2d559365f` và kiểm SHA-256 khi tải. Fast tự đăng ký khi có cả checkpoint Doc và Boundary. Checkpoint Boundary chứa cấu hình PhoBERT và tokenizer; Doc khởi tạo encoder từ cấu hình đó rồi nạp toàn bộ trọng số từ checkpoint TV3, nên có thể suy luận offline khi chưa có snapshot backbone riêng. Nếu snapshot `vinai/phobert-base-v2` đầy đủ đã có trong cache, Fast vẫn dùng nó để khởi tạo. Checkpoint TV3 `phobert_doc/best_model.pt` đã được xác minh tại revision trong manifest; ngưỡng lưu trong checkpoint là `val_youden_thr = 0.9757161305979631` (Val Youden).
 
-Fast dự kiến chạy CPU với PhoBERT Doc + PhoBERT Boundary + `step_decode`, mục tiêu khoảng 2 GiB RAM theo kế hoạch; chưa đo RAM inference thật. Checkpoint Doc đã có trong manifest, nhưng checkpoint Boundary và adapter TV5 chưa được bàn giao.
+Fast chạy CPU với PhoBERT Doc + PhoBERT Boundary + `step_decode`. Mode chỉ hiện khi đủ dependency, hai checkpoint và ít nhất 2 GiB RAM khả dụng; khi thiếu tài nguyên, log Docker nêu nguyên nhân. Kiểm thử real smoke offline trên CPU đã suy luận đủ 20 mẫu `data/sample_debug.jsonl`; xem [báo cáo kiểm thử TV6](reports/tv6_handover_test_report.md) để biết thời gian và RAM đo được.
+
+Checkpoint Boundary đang dùng: `DLProject05/vi-mixed-ai-weights/phobert_boundary/best_model.pt`, seed 42, revision `97bd0e77c80fb0295d40d097ca0a69f2d559365f`, SHA-256 `0b98167bde41e5bc9ec309a76327d44d073d3cc1cb5653088d9e527a46d77031`. SHA được kiểm khi tải và trước khi đăng ký Fast. Checkpoint Doc ở revision `15a841e0141134efb84090794f3d378b7d827b4e`.
+
+**Giới hạn chất lượng TV5:** trên Core Test, PhoBERT Boundary step có Sentence-F1 0.8639 và MAE Mixed 2.3378 câu; baseline cắt giữa bài có MAE 2.0309 câu, còn SeqXGPT step có MAE 1.6834 câu. TV5 ghi nhận dấu hiệu overfit; Boundary mới có một seed thật, chưa hoàn thành đối chứng đảo nhãn và recipe v2 ba seed. Smoke TV6 xác nhận khả năng chạy và hợp đồng dữ liệu, không đo accuracy hay chứng minh model tốt hơn baseline. Xem báo cáo TV5 trên branch `feat/tv5-boundary-evaluation` để biết phương pháp và CI.
 
 ### Mode Lite
 
@@ -108,7 +112,7 @@ python -m app.main
 docker compose --profile gpu up --build web-gpu
 ```
 
-`requirements-full.txt` dùng Gradio 5.49.1 và Hugging Face Hub 0.36.0 để tương thích với Transformers 4.47.1 của PhoGPT. Image CPU dùng bộ dependency Lite và không nạp PhoGPT. Full hiện chỉ được kiểm tra bằng unit test/mock cho logic tài nguyên và interface; chưa có kết quả inference Full thật hoặc kiểm thử GPU Docker.
+`requirements-full.txt` dùng Gradio 5.49.1 và Hugging Face Hub 0.36.0 để tương thích với Transformers 4.47.1 của PhoGPT. Image CPU dùng `requirements.txt` và không nạp PhoGPT. Full hiện chỉ được kiểm tra bằng unit test/mock cho logic tài nguyên và interface; chưa có kết quả inference Full thật hoặc kiểm thử GPU Docker.
 
 ### Docker Web Demo
 
@@ -121,17 +125,17 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Truy cập `http://localhost:7860` và kiểm tra log `docker compose logs web` để xác nhận mode đã sẵn sàng trước khi phân tích. Với GPU, chạy `docker compose --profile gpu up --build web-gpu` và truy cập cổng `7861`. Bộ dependency training trong `requirements.txt` giữ Transformers 4.47.1/Hub 0.36; image CPU dùng `requirements-lite.txt` riêng.
+Truy cập `http://localhost:7860` và kiểm tra log `docker compose logs web` để xác nhận mode đã sẵn sàng trước khi phân tích. Với GPU, chạy `docker compose --profile gpu up --build web-gpu` và truy cập cổng `7861`. Image CPU mặc định dùng `requirements.txt` với Transformers 4.47.1/Hub 0.36 để tương thích TV5; `requirements-lite.txt` dành cho môi trường Lite riêng.
 
-**Trạng thái hiện tại:** checkpoint `phobert_boundary` chưa có đường dẫn trong manifest và mã adapter TV5 chưa được bàn giao. Vì vậy lệnh Docker mặc định mở web với hộp chọn mode bị vô hiệu hóa và log nêu rõ checkpoint thiếu. Cần TV5 bàn giao checkpoint, source và interface inference Fast để hoàn thành smoke test 20 mẫu theo Issue #10; entrypoint không thay bằng mock.
+**Trạng thái hiện tại (15/12/2026):** checkpoint Boundary và source TV5 đã được tích hợp. Docker CPU đã tải hai checkpoint, khởi tạo Fast thật và trả 4/4 request API Gradio thành công sau rebuild; ngày 15/12 kiểm tra lại container `Up`, `/config` HTTP 200 và thêm 4/4 request đạt. Image không chứa `.env`, weights hoặc token. Lượt tải snapshot `vinai/phobert-base-v2` trả 403, nhưng Fast vẫn chạy từ cấu hình/tokenizer nhúng trong Boundary. Lần rebuild tái sử dụng cache checkpoint. Container cũ có một lần thoát mã 137 khi chủ động recreate, chưa xác định nguyên nhân. GPU Docker, Lite và Full inference thật chưa được nghiệm thu.
 
 ### Checkpoint, seed và revision
 
-Các checkpoint lấy từ `DLProject05/vi-mixed-ai-weights`; manifest pin revision `15a841e0141134efb84090794f3d378b7d827b4e` cho những artifact có đường dẫn. Đây là revision của **checkpoint**. Script tải backbone hiện dùng nhánh `main` của từng repo backbone, chưa pin commit của backbone.
+Các checkpoint lấy từ `DLProject05/vi-mixed-ai-weights`; manifest pin revision riêng cho từng artifact: Doc/Lite/Full ở `15a841e0141134efb84090794f3d378b7d827b4e`, Boundary Fast ở `97bd0e77c80fb0295d40d097ca0a69f2d559365f`. Đây là revision của **checkpoint**. Script tải backbone hiện dùng nhánh `main` của từng repo backbone, chưa pin commit của backbone.
 
 | Mode | Model và checkpoint | Seed đã xác minh | Trạng thái |
 |---|---|---|---|
-| Fast | PhoBERT SW Doc: `phobert_doc/best_model.pt`; PhoBERT Boundary: `phobert_boundary` | Doc 43; Boundary chưa có | Fast chưa đăng ký, chờ TV5 |
+| Fast | PhoBERT SW Doc: `phobert_doc/best_model.pt`; PhoBERT Boundary: `phobert_boundary/best_model.pt` | Doc 43; Boundary 42 | Tự đăng ký khi đủ hai checkpoint và RAM; backbone riêng là tùy chọn |
 | Lite | Hybrid Lite: `hybrid_lite_qwen05b/best_model.pt`; SeqXGPT Lite: `seqxgpt_lite_qwen05b/best_model.pt`; PhoBERT + Qwen2.5-0.5B / 0.5B-Instruct | Hybrid 42; SeqXGPT 42 | Adapter có, chỉ hiện khi đủ tài nguyên |
 | Full | Hybrid PhoGPT: `hybrid_phogpt4b/best_model.pt`; SeqXGPT PhoGPT: `seqxgpt_phogpt4b/best_model.pt`; PhoBERT + PhoGPT-4B / 4B-Chat | Hybrid chưa xác minh; SeqXGPT 44 | Adapter có, cần CUDA và tài nguyên đầy đủ |
 
@@ -143,7 +147,7 @@ python -m pytest tests -q
 python -m unittest discover -s tests -p test_tv6_fast_real_smoke.py -v
 ```
 
-Trên Windows, đặt `PYTHONUTF8=1` trước khi chạy suite để subprocess TV2 in tiếng Việt. Smoke test Fast kiểm tra schema dataset 20 mẫu và chạy inference **thật** trên từng mẫu khi Fast khả dụng; nếu thiếu TV5, test inference được đánh dấu skip, không được xem là đạt. Báo cáo lần kiểm thử hiện tại: [reports/tv6_handover_test_report.md](reports/tv6_handover_test_report.md). Docker CPU đã build/chạy và trả HTTP 200, nhưng tải weights lần đầu, tái sử dụng cache weights, inference Fast thật và GPU Docker còn chờ tài nguyên.
+Trên Windows, đặt `PYTHONUTF8=1` trước khi chạy suite để subprocess TV2 in tiếng Việt. Lượt kiểm thử lại 15/12/2026: unit/regression TV6 **53 PASS, 0 FAIL, 0 SKIP** (66 subtest, gồm test tương thích Gradio); Fast real smoke **2 PASS, 0 SKIP**, suy luận đủ **20/20 mẫu** và 3 lần lặp bằng model thật; suite toàn dự án không lặp smoke **93 PASS, 0 SKIP** (90 subtest). Smoke 20 mẫu chỉ kiểm tra vận hành và hợp đồng dữ liệu. Docker CPU/Web UI: HTTP 200, Fast hiện trong dropdown và **4/4 request API Gradio thật đạt** khi kiểm tra lại; lần rebuild trước đó dùng lại cache checkpoint. Chi tiết tại [bàn giao TV6](reports/tv6_handover_test_report.md), [kiểm thử tích hợp](reports/tv6_integrated_test_report_2026-12-14.md) và [nghiệm thu Docker/Web UI](reports/tv6_docker_web_acceptance_2026-12-14.md).
 
 ## Cấu trúc repo
 

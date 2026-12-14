@@ -37,7 +37,7 @@ if [ "$checkpoints_ready" -eq 1 ]; then
   fi
 fi
 
-if python -c 'import os,sys; from app.inference_pipeline import available_modes; mode=os.environ.get("TV6_MODE", "fast"); ready=mode in available_modes(); print("[tv6] Mode %s: %s" % (mode, "sẵn sàng" if ready else "thiếu adapter hoặc tài nguyên suy luận"), flush=True); sys.exit(0 if ready else 3)'; then
+if python -c 'import os,sys; from app.inference_pipeline import available_modes,fast_unavailable_reason; mode=os.environ.get("TV6_MODE", "fast"); ready=mode in available_modes(); reason="" if ready else (fast_unavailable_reason() if mode == "fast" else "thiếu adapter hoặc tài nguyên suy luận"); print("[tv6] Mode %s: %s" % (mode, "sẵn sàng" if ready else reason), flush=True); sys.exit(0 if ready else 3)'; then
   echo "[tv6] Mode $mode có thể suy luận."
 else
   echo "[tv6] Mode $mode chưa khả dụng; giao diện sẽ ẩn mode thiếu model và không chạy mock." >&2

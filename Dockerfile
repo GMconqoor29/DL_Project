@@ -1,9 +1,9 @@
 FROM python:3.11-slim
 
 WORKDIR /app
-COPY requirements-lite.txt ./
+COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu \
-    && python -m pip install --no-cache-dir -r requirements-lite.txt
+    && python -m pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 COPY src/ src/
 COPY config/ config/

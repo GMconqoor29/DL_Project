@@ -182,7 +182,7 @@ class LitePredictor:
     def predict(self, prepared):
         import torch
 
-        from app.inference_pipeline import ModelPrediction, _validate_prediction
+        from app.inference_pipeline import ModelPrediction, _classify_document, _validate_prediction
         from src.features.cache import make_entry, token_sentence_index, validate_entry
         from src.models.boundary_seqxgpt import token_features_from_entry
         from src.models.smoothing import step_decode
@@ -213,5 +213,5 @@ class LitePredictor:
         _validate_prediction(ModelPrediction(doc_score, sent_probs, 0), len(prepared.sentences))
         b_hat = step_decode(sent_probs)
         threshold = float(doc.config["val_metrics"]["val_youden_thr"])
-        label = "Người" if doc_score < threshold else ("AI" if b_hat == 0 else "Lai")
-        return ModelPrediction(doc_score, sent_probs, b_hat, label)
+        label = _classify_document(doc_score, threshold, b_hat, len(prepared.sentences))
+        return ModelPrediction(doc_score, sent_probs, b_hat, label, threshold)

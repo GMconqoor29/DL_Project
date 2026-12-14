@@ -10,7 +10,7 @@ from unittest.mock import patch
 import torch
 
 from app import inference_pipeline as pipeline
-from app import lite_pipeline
+from app import full_pipeline, lite_pipeline
 from src.data.text_utils import build_text_and_spans, split_sentences
 from src.features.cache import FLOAT_FIELDS, validate_entry
 from src.models.boundary_seqxgpt import SeqXGPTBoundary, token_features_from_entry
@@ -51,6 +51,47 @@ class StubDoc:
 
 
 class LiteAdapterTest(unittest.TestCase):
+    def test_lite_and_full_labels_at_boundary_extremes_and_threshold(self):
+        sentence = "Đây là một câu tiếng Việt có đủ nhiều từ để kiểm tra việc dự đoán cho từng câu trong bài."
+        prepared = pipeline._prepare_text(" ".join([sentence] * 4))
+
+        class Boundary(torch.nn.Module):
+            def __init__(self, probabilities):
+                super().__init__()
+                self.weight = torch.nn.Parameter(torch.ones(1))
+                self.logits = torch.logit(torch.tensor(probabilities))
+
+            def forward(self, features, indices, count):
+                return self.logits.unsqueeze(0), None, torch.tensor([count])
+
+        class Doc(StubDoc):
+            def __init__(self, score):
+                super().__init__()
+                self.score = score
+
+            def predict_text(self, text, *, cache_entry, sentence_char_spans, normalize):
+                super().predict_text(text, cache_entry=cache_entry,
+                                     sentence_char_spans=sentence_char_spans, normalize=normalize)
+                return self.score
+
+        for predictor_type in (lite_pipeline.LitePredictor, full_pipeline.FullPredictor):
+            for score, probabilities, expected_boundary, expected_label in (
+                (0.8, [0.9] * 4, 0, "AI"),
+                (0.8, [0.1, 0.1, 0.9, 0.9], 2, "Lai"),
+                (0.8, [0.1] * 4, 4, "AI"),
+                (0.79, [0.1, 0.1, 0.9, 0.9], 2, "Người"),
+            ):
+                with self.subTest(predictor=predictor_type.__name__, score=score,
+                                  boundary=expected_boundary):
+                    predictor = predictor_type(None)
+                    predictor._models = (StubExtractor(), Doc(score), Boundary(probabilities))
+                    result = predictor.predict(prepared)
+                    self.assertEqual((result.b_hat, result.doc_pred_label),
+                                     (expected_boundary, expected_label))
+                    self.assertEqual(result.doc_threshold, 0.8)
+                    for actual, expected in zip(result.sent_probs, probabilities):
+                        self.assertAlmostEqual(actual, expected, places=6)
+
     def test_missing_assets_keep_lite_out_of_gradio(self):
         with (tempfile.TemporaryDirectory() as directory,
               patch.object(lite_pipeline, "CACHE", Path(directory)),
@@ -85,7 +126,8 @@ class LiteAdapterTest(unittest.TestCase):
         try:
             pipeline.register_predictor("lite", predictor)
             output = pipeline.predict(text, "lite")
-            self.assertEqual(set(output), {"doc_score", "doc_pred_label", "sent_probs", "sentences", "b_hat"})
+            self.assertEqual(set(output), {"doc_score", "doc_threshold", "doc_pred_label", "sent_probs", "sentences", "b_hat"})
+            self.assertEqual(output["doc_threshold"], 0.8)
             self.assertEqual(output["sentences"], prepared.sentences)
             self.assertEqual(len(output["sent_probs"]), len(output["sentences"]))
         finally:

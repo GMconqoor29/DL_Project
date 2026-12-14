@@ -9,9 +9,11 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
+import re
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -69,10 +71,13 @@ def load_manifest(path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
             raise DownloadError(f"Cấu hình checkpoint {key} không hợp lệ.")
         file_path = artifact.get("path")
         revision = artifact.get("revision")
+        digest = artifact.get("sha256")
         if file_path is not None and (not isinstance(file_path, str) or not _safe_repo_path(file_path)):
             raise DownloadError(f"Đường dẫn checkpoint {key} không hợp lệ.")
         if revision is not None and (not isinstance(revision, str) or not revision.strip()):
             raise DownloadError(f"Revision của checkpoint {key} không hợp lệ.")
+        if digest is not None and (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+            raise DownloadError(f"SHA-256 của checkpoint {key} không hợp lệ.")
     for mode, keys in modes.items():
         if not isinstance(keys, list) or not keys or any(key not in artifacts for key in keys):
             raise DownloadError(f"Mode {mode} tham chiếu checkpoint không có trong manifest.")
@@ -196,6 +201,15 @@ def _invalid_cached_files(snapshot: Path, paths: list[str], files: dict[str, Rep
     return invalid
 
 
+def _verify_checkpoint_digest(path: Path, expected: str, key: str) -> None:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != expected:
+        raise DownloadError(f"SHA-256 không khớp cho checkpoint {key}: {path}")
+
+
 def download_selected(
     manifest: dict[str, Any], keys: list[str], inventories: dict[str, tuple[str, dict[str, RepoFile]]],
     cache_dir: Path, token: str | None,
@@ -246,7 +260,11 @@ def download_selected(
         except Exception as error:
             raise _hub_error(error, bool(token), f"Không thể tải checkpoint tại {sha}") from None
         for key, path in group["keys"].items():
-            results[key] = snapshot.joinpath(*PurePosixPath(path).parts)
+            local = snapshot.joinpath(*PurePosixPath(path).parts)
+            expected = artifacts[key].get("sha256")
+            if expected is not None:
+                _verify_checkpoint_digest(local, expected, key)
+            results[key] = local
     return results
 
 
