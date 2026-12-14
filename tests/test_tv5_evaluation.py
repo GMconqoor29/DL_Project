@@ -12,7 +12,7 @@ from src.evaluation.bootstrap import bootstrap
 
 
 def row(name, b, n=4, split='test', subset='core'):
-    return dict(sample_id=name, source_article_id=name, split=split, subset=subset,
+    return dict(sample_id=name, source_article_id=name, split=split, subset=subset, eval_track='test_id',
                 sentences=['a.'] * n, sentence_labels=[int(i >= b) for i in range(n)],
                 boundary_sentence_idx=b, doc_label=int(b < n), domain='news',
                 doc_type='human' if b == n else 'ai' if b == 0 else 'mixed_human_ai')
@@ -23,6 +23,23 @@ def pred(r, score, probs=None, b=None):
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_eval_track_keeps_ood_humans_and_rejects_ambiguous_core(self):
+        from src.evaluation.evaluate import evaluation_track
+        from src.evaluation.metrics import groups
+        rows = [dict(row('id_h'+str(i),4),eval_track='test_id',is_ood_generator=False) for i in range(170)]
+        rows += [dict(row('id_a'+str(i),0),eval_track='test_id',is_ood_generator=False) for i in range(219)]
+        rows += [dict(row('ood_h'+str(i),4),eval_track='test_ood',is_ood_generator=False) for i in range(150)]
+        rows += [dict(row('ood_a'+str(i),0),eval_track='test_ood',is_ood_generator=True) for i in range(698)]
+        parts = groups([(r,pred(r,.1 if r['doc_label']==0 else .9)) for r in rows],evaluation_track)
+        self.assertEqual({k:len(v) for k,v in parts.items()},{'ID':389,'OOD':848})
+        for key,human_count in [('ID',170),('OOD',150)]:
+            metrics=doc_metrics(parts[key],dict(youden=.5,low_fpr=.95))
+            self.assertEqual(metrics['n_human'],human_count)
+            self.assertEqual(metrics['auroc'],1.)
+        for invalid in (None,'typo'):
+            with self.assertRaises(ValueError):
+                evaluation_track(dict(row('bad',4),eval_track=invalid))
+
     def test_auc_ties_and_absent_class(self):
         self.assertEqual(auc([0, 1, 0, 1], [0, 0, 1, 1]), .5)
         self.assertEqual(auc([0, 1, 1], [.1, .8, .9]), 1.)

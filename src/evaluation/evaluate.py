@@ -18,6 +18,16 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def evaluation_track(row):
+    """Core Test membership includes humans; generator novelty cannot define it."""
+    track = row.get('eval_track')
+    if track in ('test_id', 'test_ood'):
+        return 'ID' if track == 'test_id' else 'OOD'
+    if row.get('split') == 'test' and row.get('subset') == 'core':
+        raise ValueError(f"Core Test requires valid eval_track: {row['sample_id']}")
+    return 'OOD' if row.get('is_ood_generator', False) else 'ID'
+
+
 def write_report(path, report):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
@@ -84,7 +94,7 @@ def main():
     report['overall'] = metric(pairs)
     report['ci95'] = bootstrap(pairs, metric, iterations=args.bootstrap, seed=args.seed)
     grouping = {
-        'id_ood': lambda r: 'OOD' if r.get('is_ood_generator', False) else 'ID',
+        'id_ood': evaluation_track,
         'domain': lambda r: r.get('domain', 'unknown'),
         'generator_doctype': lambda r: f'{r.get("generator")} / {r["doc_type"]}',
     }

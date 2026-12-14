@@ -1,5 +1,13 @@
 # TV5 — Kết quả Kaggle data-v1
 
+**Cảnh báo review problem 1:** các mục `id_ood`, `id_ood_ci95` và
+`paired_difference_id_ood` trong JSON Core Test hiện tại là kết quả cũ, chia sai
+150 bài Người OOD sang ID. Không sử dụng các mục này trong báo cáo cuối. Code đã
+chuyển sang `eval_track`; chưa chạy lại dữ liệu thật vì local thiếu dữ liệu và
+chưa có quyền đọc HF. Các metric `overall` không bị lỗi chia nhóm này ảnh hưởng.
+Chạy lại bằng `scripts/rerun_tv5_id_ood.py` sau khi có data-v1; kết quả mới được
+lưu riêng trong `reports/tv5_corrected/` và chỉ thay thế kết quả cũ sau khi kiểm tra.
+
 Các JSON được lấy từ `tv5_handover.zip` do người dùng tải từ lượt chạy Kaggle.
 Xác minh ngày 14/12/2026: ZIP qua CRC, 8 hash nguồn khớp code TV5; checkpoint
 đọc an toàn bằng weights_only, 209 tensor hữu hạn. Đây là kết quả thật, tách khỏi
