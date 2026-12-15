@@ -10,25 +10,20 @@ Bảng thay đổi so với plan v1 và lý do: xem **Phụ lục A**.
 
 ---
 
-## 0. Trạng thái hiện tại (cập nhật 2026-11-30)
+## 0. Trạng thái hiện tại (cập nhật 2026-12-15)
 
 | Hạng mục | Trạng thái | Chi tiết |
 |---|---|---|
-| G0, G2, G3a, G3b | ✅ Đạt | Probe shortcut cả 6 bài ≤ 0.65 (`data/processed/probe_report.json`); `validate.py` qua |
-| `data-v1` (Core + Calib + Stress ST1–ST3) | ✅ Đóng băng, trên HF `DLProject05/vi-mixed-ai-detection` | Số liệu thực tế: `data/README.md` |
-| C1 (schema dữ liệu) | ✅ Chốt | Mục 3.8 |
-| C2 (cache đặc trưng) | ⏳ TV2 chốt | Mục 3.9 |
-| C3 (file dự đoán) | ✅ Đặc tả + validator TV5 (2026-12-13) | Mục 3.10; `src/evaluation/metrics.py`; chưa kiểm định toàn bộ artifact thật trên HF |
-| G1 (PhoGPT pair) | ⏳ TV2 | Mục 4.2 |
+| G0, G1, G2, G3a, G3b | ✅ Đạt | G1 `PhoGPT-4B` fp16: 0 NaN/116 mẫu, Binoculars AUROC `0.846` (`g1_report.json`); G2 QC mù 40 mẫu (Gwet's AC1 `0.8572`); G3a/G3b cả 6 probe ≤ 0.65; `validate.py` qua 100% |
+| `data-v1` (Core + Calib + Stress ST1–ST3) | ✅ Đóng băng trên HF `DLProject05/vi-mixed-ai-detection` | Tổng 12,269 mẫu; số liệu thực tế: `data/README.md` |
+| C1 (schema) · C2 (cache) · C3 (dự đoán) | ✅ Chốt & phát hành | C2 đủ 8 split cho cả `phogpt4b` và `qwen05b`; C3 đầy đủ cho 30 model/biến thể trên HF |
+| Doc-level (TV2, TV3) | ✅ Hoàn tất | Zero-shot 5 phương pháp × 2 cặp; `PhoBERT SW` (3 seed); `Hybrid` (3 seed) + ablation `LogReg`/`LightGBM`; `Hybrid Lite`; **QLoRA `Qwen2.5-1.5B` (P1)** |
+| Boundary & Đánh giá (TV4, TV5) | ⏳ Gần xong | `SeqXGPT` (MAE `1.6834`) & `SeqXGPT Lite` (`1.5560`) + `step_decode` xong; `PhoBERT Boundary` xong seed 42 (F1 `0.8639`, MAE `2.3378`); 96 báo cáo Core ID/OOD + ST1–ST3 + 4 paired bootstrap đã lên HF. **Còn thiếu:** đối chứng đảo nhãn thật (`--shuffle-labels`) và recipe v2 đủ 3 seed (`42/43/44`) |
+| Biểu đồ đánh giá (TV1) | ✅ Đồng bộ | 7 biểu đồ PNG 300 DPI + `breakdown_summary.json` trong `reports/plots/` đã đồng bộ token PhoBERT, 320 Người tham chiếu và có `PhoBERT Boundary` |
+| Web Demo & Docker (TV6) | ✅ Fast CPU đạt · ⏳ Lite/Full | Mode **Fast** CPU đạt smoke 20/20 mẫu và nghiệm thu Docker/API Gradio (4/4 request thật); đã bổ sung fallback PhoBERT nhúng cho Lite/Full; suite test local đạt `111 passed, 0 failed`. **Còn thiếu:** benchmark inference thật Mode Lite (P1), kiểm thử GPU Mode Full (P2) và test `docker compose up --build` trên máy CPU sạch |
+| Báo cáo, slide & video (Tuần 6) | ⏳ Đang hoàn thiện | Cần hoàn tất phân tích lỗi định tính, báo cáo tổng hợp, slide thuyết trình và video demo dự phòng |
 
-**Cập nhật TV5, 2026-12-13:** đã có `boundary_phobert.py`, bộ metrics/bootstrap,
-CLI đánh giá và notebook Kaggle/Colab. **Cập nhật 2026-12-14:** đã huấn luyện Boundary
-seed 42, best epoch 4/7; ZIP có 96 báo cáo đánh giá và C3 Test đầy đủ. Xem
-`docs/TV5_HANDOVER.md`, `reports/TV5_IMPLEMENTATION_REPORT.md` và `reports/tv5_results/`.
-Đã sửa và chạy lại 30 báo cáo Core ID/OOD; 4 paired comparisons thật; checkpoint/C3
-và báo cáo được lưu HF theo manifest. Fast adapter CPU thật đạt 20/20 mẫu.
-Chưa chạy recipe v2/sanity/đủ 3 seed hoặc nghiệm thu Docker/web UI; MAE Boundary
-recipe gốc vẫn kém baseline giữa bài. Xem `docs/TV5_REVIEW_FOLLOWUP.md`.
+Chi tiết bàn giao và phần tồn đọng TV5/TV6: xem [`docs/TV5_HANDOVER.md`](./TV5_HANDOVER.md), [`docs/TV5_REVIEW_FOLLOWUP.md`](./TV5_REVIEW_FOLLOWUP.md), [`reports/TV5_IMPLEMENTATION_REPORT.md`](../reports/TV5_IMPLEMENTATION_REPORT.md) và [`reports/tv6_handover_test_report.md`](../reports/tv6_handover_test_report.md).
 
 **Độ lệch của `data-v1` so với thiết kế (đã chấp nhận):**
 - Core **5,486** (thiết kế 5,490): Val 749, Test 1,237 (389 ID + 848 OOD); AI thuần 1,598, Mixed 2,348.
@@ -415,14 +410,14 @@ Mọi script nhận đường dẫn dữ liệu qua tham số ⇒ đổi `sample
 ---
 
 ## 9. Checklist nghiệm thu
-- [ ] G0–G3b đạt; `data-v1` (Core + Calib + Stress) đóng băng, qua `validate.py`; probe shortcut ≤ 0.65 và có trong phụ lục.
-- [ ] Không trùng bài gốc/near-duplicate giữa mọi cặp tập; OOD generator chỉ ở Test; họ VTP chỉ ở Stress-Test.
-- [ ] **Doc-level:** Zero-shot (Binoculars, Fast-DetectGPT, Likelihood, LogRank, Entropy) vs. PhoBERT SW vs. Hybrid (+ QLoRA), tách ID / OOD (generator × doc_type), CI 95%, paired bootstrap; ablation Hybrid.
-- [ ] **Boundary:** SeqXGPT vs. PhoBERT, trước/sau decoding, so với baseline tầm thường; Sentence-F1, MAE, Acc@k, Pure-doc accuracy.
-- [ ] TPR@1%FPR (ngưỡng Val-Calib) và FPR theo miền trên 820 Người.
-- [ ] ST1, ST2 (+ ST3).
-- [ ] Demo: đủ tính năng + disclaimer; mỗi chế độ đúng model; `docker compose up --build` chạy trên máy CPU sạch.
-- [ ] Mọi kết quả ghi version dữ liệu, seed, commit; giới hạn (contamination, chồng họ Qwen, một ranh giới) nêu trong báo cáo.
+- [x] G0–G3b đạt; `data-v1` (Core + Calib + Stress) đóng băng, qua `validate.py`; probe shortcut ≤ 0.65 (cần đưa vào phụ lục báo cáo cuối kỳ).
+- [x] Không trùng bài gốc/near-duplicate giữa mọi cặp tập; OOD generator chỉ ở Test; họ VTP chỉ ở Stress-Test.
+- [x] **Doc-level:** Zero-shot (Binoculars, Fast-DetectGPT, Likelihood, LogRank, Entropy) vs. PhoBERT SW vs. Hybrid (+ QLoRA), tách ID / OOD (generator × doc_type), CI 95%, paired bootstrap; ablation Hybrid (`reports/tv5_results/`, `reports/plots/`).
+- [ ] **Boundary:** SeqXGPT vs. PhoBERT, trước/sau decoding, so với baseline tầm thường; Sentence-F1, MAE, Acc@k, Pure-doc accuracy *(đã có 1 seed PhoBERT Boundary; còn thiếu sanity đảo nhãn thật và 3 seed recipe v2)*.
+- [x] TPR@1%FPR (ngưỡng Val-Calib) và FPR theo miền trên 820 Người.
+- [x] ST1, ST2 (+ ST3).
+- [ ] Demo: đủ tính năng + disclaimer; mỗi chế độ đúng model; `docker compose up --build` chạy trên máy CPU sạch *(Mode Fast Docker/Web UI đã đạt trên máy dev; còn cần test trên máy CPU sạch và nghiệm thu thực tế Mode Lite/Full nếu đưa vào phạm vi bàn giao)*.
+- [ ] Mọi kết quả ghi version dữ liệu, seed, commit; giới hạn (contamination, chồng họ Qwen, một ranh giới) nêu trong báo cáo *(chờ hoàn thiện báo cáo cuối kỳ, slide và video dự phòng Tuần 6)*.
 
 ---
 

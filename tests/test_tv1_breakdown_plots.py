@@ -64,6 +64,13 @@ class BreakdownPlotsTest(unittest.TestCase):
             write_jsonl(st3_file, st3_rows)
             write_jsonl(preds_dir / "fake_doc_test_rewriting_robustness.jsonl", st3_preds)
 
+            token_counts_file = root / "token_counts.json"
+            token_counts = {
+                r["sample_id"]: (200 if idx % 3 == 0 else 350 if idx % 3 == 1 else 520)
+                for idx, r in enumerate(rows)
+            }
+            token_counts_file.write_text(json.dumps(token_counts), encoding="utf-8")
+
             subprocess.run(
                 [
                     sys.executable,
@@ -77,6 +84,8 @@ class BreakdownPlotsTest(unittest.TestCase):
                     str(st3_file),
                     "--preds-dir",
                     str(preds_dir),
+                    "--token-counts",
+                    str(token_counts_file),
                     "--out-dir",
                     str(out_dir),
                 ],
@@ -98,6 +107,8 @@ class BreakdownPlotsTest(unittest.TestCase):
                 self.assertTrue(p.is_file() and p.stat().st_size > 0, f"Missing or empty: {name}")
 
             summary = json.loads((out_dir / "breakdown_summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["length_unit"], "tokens")
+            self.assertEqual(set(summary["length"].keys()), {"<250", "250-450", ">450"})
             self.assertAlmostEqual(summary["roc"]["All Core Test"]["fake_doc"], 1.0)
             self.assertAlmostEqual(summary["st3_rewriting"]["fake_doc"]["ai_original"], 1.0)
 

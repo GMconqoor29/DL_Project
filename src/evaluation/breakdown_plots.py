@@ -24,7 +24,7 @@ from src.features.io_utils import load_jsonl
 from src.models.thresholds import auroc, roc_points
 
 LENGTH_BINS = [("<250", 0, 249), ("250-450", 250, 450), (">450", 451, 10**9)]
-BOUNDARY_BINS = [("<0.4", 0.0, 0.4), ("0.4-0.6", 0.4, 0.6), (">0.6", 0.6, 1.01)]
+BOUNDARY_BIN_LABELS = ("<0.4", "0.4-0.6", ">0.6")
 ST3_STAGES = [
     ("ai_original", "AI Original"),
     ("ai_paraphrase_1", "Paraphrase 1"),
@@ -196,19 +196,40 @@ def plot_score_distributions(
     return summary
 
 
+def _boundary_position_bin(row: Dict[str, Any]) -> str:
+    """Match src.evaluation.evaluate: <0.4, 0.4-0.6 (inclusive of 0.6), >0.6."""
+    ratio = row["boundary_sentence_idx"] / len(row["sentences"])
+    if ratio < 0.4:
+        return "<0.4"
+    if ratio <= 0.6:
+        return "0.4-0.6"
+    return ">0.6"
+
+
 def plot_breakdown_by_length(
     rows: List[Dict[str, Any]],
     preds: Dict[str, Dict[str, Dict[str, Any]]],
     doc_models: List[str],
     out_path: Path,
+    token_counts: Optional[Dict[str, int]] = None,
 ) -> Dict[str, Any]:
+    if token_counts is not None:
+        missing = [r["sample_id"] for r in rows if type(token_counts.get(r["sample_id"])) is not int or token_counts[r["sample_id"]] < 1]
+        if missing:
+            raise ValueError(f"Token counts must cover every sample with positive integers (missing/invalid: {missing[:5]})")
+        measure = lambda r: token_counts[r["sample_id"]]
+        unit, title_unit = "tokens", "PhoBERT Tokens"
+    else:
+        measure = lambda r: len(r["full_text"].split())
+        unit, title_unit = "words", "Words"
+
     groups, series = [], {m: [] for m in doc_models}
     summary: Dict[str, Dict[str, float]] = {}
     for label, lo, hi in LENGTH_BINS:
-        sub = [r for r in rows if lo <= len(r["full_text"].split()) <= hi]
+        sub = [r for r in rows if lo <= measure(r) <= hi]
         if not sub:
             continue
-        groups.append(f"{label} words\n(n={len(sub)})")
+        groups.append(f"{label} {unit}\n(n={len(sub)})")
         summary[label] = {}
         for m in doc_models:
             auc = _safe_auroc(*_align_doc(sub, preds[m]))
@@ -217,7 +238,7 @@ def plot_breakdown_by_length(
     if not groups:
         return summary
     fig, ax = plt.subplots(figsize=(max(6, 2.2 * len(groups)), 4.5))
-    _grouped_bar(ax, groups, series, "AUROC", "Document-level AUROC by Text Length")
+    _grouped_bar(ax, groups, series, "AUROC", f"Document-level AUROC by Text Length ({title_unit})")
     fig.tight_layout()
     fig.savefig(out_path)
     plt.close(fig)
@@ -257,28 +278,26 @@ def plot_breakdown_by_generator_doctype(
     doc_models: List[str],
     out_path: Path,
 ) -> Dict[str, Any]:
+    # Match src.evaluation.evaluate: reuse the full Core Test human reference group (n=320).
     all_humans = [r for r in rows if int(r["doc_label"]) == 0]
-    id_humans = [r for r in all_humans if r.get("eval_track") == "test_id"] or all_humans
-    ood_humans = [r for r in all_humans if r.get("eval_track") == "test_ood"] or all_humans
 
     pos_groups = sorted({(bool(r.get("is_ood_generator", False)), r["generator"], r["doc_type"]) for r in rows if int(r["doc_label"]) == 1})
     groups, series = [], {m: [] for m in doc_models}
     summary: Dict[str, Dict[str, float]] = {}
     for is_ood, gen, dt in pos_groups:
         pos = [r for r in rows if int(r["doc_label"]) == 1 and r["generator"] == gen and r["doc_type"] == dt]
-        neg = ood_humans if is_ood else id_humans
         tag = "OOD" if is_ood else "ID"
         key = f"[{tag}] {_short_gen(gen)} / {dt}"
         groups.append(f"{key}\n(n={len(pos)})")
         summary[key] = {}
         for m in doc_models:
-            auc = _safe_auroc(*_align_doc(pos + neg, preds[m]))
+            auc = _safe_auroc(*_align_doc(pos + all_humans, preds[m]))
             series[m].append(auc)
             summary[key][m] = auc
     if not groups:
         return summary
     fig, ax = plt.subplots(figsize=(max(8, 1.9 * len(groups)), 5.0))
-    _grouped_bar(ax, groups, series, "AUROC (vs. track Human)", "Document-level AUROC by Generator x Doc Type (ID vs. OOD)")
+    _grouped_bar(ax, groups, series, "AUROC (vs. Core Human)", "Document-level AUROC by Generator x Doc Type (ID vs. OOD)")
     fig.tight_layout()
     fig.savefig(out_path)
     plt.close(fig)
@@ -292,7 +311,7 @@ def plot_breakdown_by_boundary_position(
     bnd_models: List[str],
     out_path: Path,
 ) -> Dict[str, Any]:
-    mixed = [r for r in rows if r.get("doc_type") == "mixed_human_ai" and len(r.get("sentences", [])) > 0]
+    mixed = [r for r in rows if 0 < int(r.get("boundary_sentence_idx", 0)) < len(r.get("sentences", []))]
     humans = [r for r in rows if int(r["doc_label"]) == 0]
     if not mixed:
         return {}
@@ -308,8 +327,8 @@ def plot_breakdown_by_boundary_position(
     if doc_models:
         groups, series = [], {m: [] for m in doc_models}
         summary["doc_auroc"] = {}
-        for label, lo, hi in BOUNDARY_BINS:
-            sub = [r for r in mixed if lo <= (r["boundary_sentence_idx"] / len(r["sentences"])) < hi]
+        for label in BOUNDARY_BIN_LABELS:
+            sub = [r for r in mixed if _boundary_position_bin(r) == label]
             if not sub:
                 continue
             groups.append(f"b/N {label}\n(n={len(sub)})")
@@ -325,8 +344,8 @@ def plot_breakdown_by_boundary_position(
     if bnd_models:
         groups, series = [], {m: [] for m in bnd_models}
         summary["boundary_mae"] = {}
-        for label, lo, hi in BOUNDARY_BINS:
-            sub = [r for r in mixed if lo <= (r["boundary_sentence_idx"] / len(r["sentences"])) < hi]
+        for label in BOUNDARY_BIN_LABELS:
+            sub = [r for r in mixed if _boundary_position_bin(r) == label]
             if not sub:
                 continue
             groups.append(f"b/N {label}\n(n={len(sub)})")
@@ -395,6 +414,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     ap.add_argument("--split-name", default="test", help="Split suffix in preds/<model>_<split>.jsonl")
     ap.add_argument("--st3-split-name", default="test_rewriting_robustness")
     ap.add_argument("--preds-dir", type=Path, default=Path("preds"))
+    ap.add_argument("--token-counts", type=Path, default=None, help="JSON sample_id -> PhoBERT token count (auto-uses <data-dir>/token_counts/<split>.json if present)")
     ap.add_argument("--models", nargs="*", default=None, help="Optional subset of model prefixes to plot")
     ap.add_argument("--out-dir", type=Path, default=Path("reports/plots"))
     args = ap.parse_args(argv)
@@ -406,12 +426,19 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     test_path = args.test_file or (args.data_dir / "processed" / "test.jsonl")
     if test_path.is_file():
         rows = load_jsonl(test_path)
+        token_counts_path = args.token_counts
+        if token_counts_path is None:
+            default_tc = args.data_dir / "token_counts" / f"{args.split_name}.json"
+            if default_tc.is_file():
+                token_counts_path = default_tc
+        token_counts = json.loads(token_counts_path.read_text(encoding="utf-8")) if token_counts_path is not None else None
+        summary["length_unit"] = "tokens" if token_counts is not None else "words"
         preds = discover_preds(args.preds_dir, args.split_name, args.models)
         doc_models, bnd_models = split_doc_and_boundary_models(preds)
         if doc_models:
             summary["roc"] = plot_roc_curves(rows, preds, doc_models, args.out_dir / "roc_id_vs_ood.png")
             summary["score_dist"] = plot_score_distributions(rows, preds, doc_models, args.out_dir / "score_distribution_by_doctype.png")
-            summary["length"] = plot_breakdown_by_length(rows, preds, doc_models, args.out_dir / "breakdown_by_length.png")
+            summary["length"] = plot_breakdown_by_length(rows, preds, doc_models, args.out_dir / "breakdown_by_length.png", token_counts=token_counts)
             summary["domain"] = plot_breakdown_by_domain(rows, preds, doc_models, args.out_dir / "breakdown_by_domain.png")
             summary["generator_doctype"] = plot_breakdown_by_generator_doctype(
                 rows, preds, doc_models, args.out_dir / "breakdown_by_generator_doctype.png"

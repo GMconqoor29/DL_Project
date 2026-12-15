@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import math
@@ -52,6 +53,62 @@ def _complete_snapshot(repo_id: str) -> Path | None:
     return snapshot
 
 
+def _phobert_boundary_fallback(manifest: dict) -> Path | None:
+    """Reuse PhoBERT config/tokenizer embedded in TV5's pinned checkpoint when VinAI's repo is gated."""
+    item = manifest.get("artifacts", {}).get("phobert_boundary")
+    if not isinstance(item, dict) or not item.get("path") or not item.get("revision"):
+        return None
+    repo = manifest["repo_id"].replace("/", "--")
+    path = CHECKPOINT_CACHE / f"models--{repo}" / "snapshots" / item["revision"] / item["path"]
+    if not path.is_file():
+        return None
+    expected = item.get("sha256")
+    if expected:
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected:
+            return None
+    return path
+
+
+def load_doc_with_phobert(doc_checkpoint: Path, phobert_asset: Path, device: str):
+    """Load TV3 Doc/Hybrid from a local PhoBERT snapshot or TV5's embedded PhoBERT config/tokenizer."""
+    import torch
+    from transformers import AutoConfig, AutoModel, AutoTokenizer
+
+    from src.models.doc_classifier import DocClassifierPredictor
+
+    if phobert_asset.is_dir():
+        tokenizer = AutoTokenizer.from_pretrained(phobert_asset, local_files_only=True)
+        return DocClassifierPredictor.from_checkpoint(
+            doc_checkpoint, device=device,
+            backbone_override=str(phobert_asset), tokenizer_override=tokenizer,
+        )
+    saved = torch.load(phobert_asset, map_location="cpu", weights_only=True)
+    if saved.get("format") != "tv5-boundary-v1" or not saved.get("tokenizer_files"):
+        raise ValueError("Checkpoint phobert_boundary không chứa cấu hình/tokenizer PhoBERT hợp lệ.")
+    cfg = dict(saved["encoder_config"])
+    model_type = cfg.pop("model_type")
+    encoder = AutoModel.from_config(AutoConfig.for_model(model_type, **cfg))
+    tokenizer_dir = phobert_asset.parent / "tokenizer"
+    if not all((tokenizer_dir / name).is_file() for name in saved["tokenizer_files"]):
+        tokenizer_dir.mkdir(parents=True, exist_ok=True)
+        for name, content in saved["tokenizer_files"].items():
+            if Path(name).name != name or "/" in name or "\\" in name:
+                raise ValueError("Tên file tokenizer nhúng không hợp lệ.")
+            tmp = tokenizer_dir / (name + ".tmp")
+            tmp.write_bytes(content)
+            tmp.replace(tokenizer_dir / name)
+    del saved
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_dir, use_fast=False, local_files_only=True)
+    return DocClassifierPredictor.from_checkpoint(
+        doc_checkpoint, device=device,
+        backbone_override=encoder, tokenizer_override=tokenizer,
+    )
+
+
 @dataclass(frozen=True)
 class LiteResources:
     doc_checkpoint: Path
@@ -81,7 +138,7 @@ def local_lite_resources() -> LiteResources | None:
         boundary = CHECKPOINT_CACHE / f"models--{repo}" / "snapshots" / boundary_info["revision"] / boundary_info["path"]
         if not doc.is_file() or not boundary.is_file():
             return None
-        phobert = _complete_snapshot(PHOBERT)
+        phobert = _complete_snapshot(PHOBERT) or _phobert_boundary_fallback(manifest)
         observer = _complete_snapshot(QWEN_OBSERVER)
         performer = _complete_snapshot(QWEN_PERFORMER)
         if not all((phobert, observer, performer)):
@@ -97,11 +154,12 @@ def lite_unavailable_reason() -> str:
     for name in ("torch", "transformers", "pyvi", "sklearn", "huggingface_hub", "accelerate", "psutil"):
         if importlib.util.find_spec(name) is None:
             missing.append(f"Python package {name}")
+    manifest_obj = None
     try:
-        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-        repo = manifest["repo_id"].replace("/", "--")
+        manifest_obj = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        repo = manifest_obj["repo_id"].replace("/", "--")
         for key in ("hybrid_lite", "seqxgpt_lite"):
-            item = manifest["artifacts"][key]
+            item = manifest_obj["artifacts"][key]
             path = CHECKPOINT_CACHE / f"models--{repo}" / "snapshots" / item["revision"] / item["path"]
             if not path.is_file():
                 missing.append(f"checkpoint {key}")
@@ -109,7 +167,10 @@ def lite_unavailable_reason() -> str:
         missing.append("manifest checkpoint Lite")
     if importlib.util.find_spec("huggingface_hub") is not None:
         for repo in (PHOBERT, QWEN_OBSERVER, QWEN_PERFORMER):
-            if _complete_snapshot(repo) is None:
+            has_asset = _complete_snapshot(repo) is not None or (
+                repo == PHOBERT and manifest_obj is not None and _phobert_boundary_fallback(manifest_obj) is not None
+            )
+            if not has_asset:
                 missing.append(f"tài nguyên {repo}")
     if importlib.util.find_spec("psutil") is not None:
         import psutil
@@ -125,6 +186,7 @@ class LitePredictor:
     def __init__(self, resources: LiteResources) -> None:
         self.resources = resources
         self._lock = threading.Lock()
+        self._request_lock = threading.Lock()
         self._models = None
 
     def _get_models(self):
@@ -152,11 +214,7 @@ class LitePredictor:
                     boundary.load_state_dict(checkpoint["model"], strict=True)
                     boundary.eval()
 
-                    tokenizer = AutoTokenizer.from_pretrained(self.resources.phobert, local_files_only=True)
-                    doc = DocClassifierPredictor.from_checkpoint(
-                        self.resources.doc_checkpoint, device="cpu",
-                        backbone_override=str(self.resources.phobert), tokenizer_override=tokenizer,
-                    )
+                    doc = load_doc_with_phobert(self.resources.doc_checkpoint, self.resources.phobert, device="cpu")
                     if doc.mode != "hybrid" or doc.cache_pair != "qwen05b" or doc.scaler is None:
                         raise ValueError("Checkpoint Hybrid Lite không khớp cache qwen05b.")
                     metrics = doc.config.get("val_metrics", {})
@@ -188,7 +246,8 @@ class LitePredictor:
         from src.models.smoothing import step_decode
 
         extractor, doc, boundary = self._get_models()
-        with torch.inference_mode():
+        # One 1024-token pair extraction at a time prevents concurrent logits OOM and stats races.
+        with self._request_lock, torch.inference_mode():
             extracted = extractor.extract_batch([prepared.text])[0]
             if extracted["nonfinite"]:
                 raise ValueError("Đặc trưng xác suất chứa logit không hữu hạn.")

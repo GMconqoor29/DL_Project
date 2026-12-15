@@ -25,7 +25,7 @@ def load_dotenv_file(env_path: Path) -> Dict[str, str]:
     loaded: Dict[str, str] = {}
     if not env_path.exists():
         return loaded
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+    for raw_line in env_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -69,6 +69,7 @@ def main() -> None:
         repo_type="dataset",
         local_dir=str(args.local_dir),
         allow_patterns=allow_patterns,
+        ignore_patterns=["README.md", ".gitattributes", "sample_debug.jsonl"],
         token=args.token or None,
     )
     print("Tải dữ liệu hoàn tất!", flush=True)

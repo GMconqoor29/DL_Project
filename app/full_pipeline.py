@@ -13,7 +13,10 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.lite_pipeline import CACHE, CHECKPOINT_CACHE, MANIFEST, PHOBERT, LitePredictor, _complete_snapshot
+from app.lite_pipeline import (
+    CACHE, CHECKPOINT_CACHE, MANIFEST, PHOBERT, LitePredictor,
+    _complete_snapshot, _phobert_boundary_fallback, load_doc_with_phobert,
+)
 
 
 PHOGPT_OBSERVER = "vinai/PhoGPT-4B"
@@ -90,7 +93,7 @@ def local_full_resources() -> FullResources | None:
             if not path.is_file():
                 return None
             paths.append(path)
-        phobert = _complete_snapshot(PHOBERT)
+        phobert = _complete_snapshot(PHOBERT) or _phobert_boundary_fallback(manifest)
         observer = _complete_snapshot(PHOGPT_OBSERVER)
         performer = _complete_snapshot(PHOGPT_PERFORMER)
         if not all((phobert, observer, performer)):
@@ -110,15 +113,6 @@ def full_unavailable_reason() -> str:
 
 class FullPredictor(LitePredictor):
     """Lazily load PhoGPT fp16 on CUDA and reuse Lite's C2-to-prediction path."""
-
-    def __init__(self, resources: FullResources) -> None:
-        super().__init__(resources)
-        self._request_lock = threading.Lock()
-
-    def predict(self, prepared):
-        # One 1024-token pair extraction at a time keeps the VRAM gate meaningful.
-        with self._request_lock:
-            return super().predict(prepared)
 
     def _get_models(self):
         if self._models is None:
@@ -149,11 +143,7 @@ class FullPredictor(LitePredictor):
                     boundary = boundary.to(device).eval()
                     del checkpoint
 
-                    tokenizer = AutoTokenizer.from_pretrained(self.resources.phobert, local_files_only=True)
-                    doc = DocClassifierPredictor.from_checkpoint(
-                        self.resources.doc_checkpoint, device=device,
-                        backbone_override=str(self.resources.phobert), tokenizer_override=tokenizer,
-                    )
+                    doc = load_doc_with_phobert(self.resources.doc_checkpoint, self.resources.phobert, device=device)
                     if (doc.mode != "hybrid" or doc.cache_pair != "phogpt4b" or doc.scaler is None
                             or doc.config.get("backbone") != PHOBERT):
                         raise ValueError("Checkpoint Hybrid Full không khớp cache phogpt4b.")

@@ -140,12 +140,14 @@ class PhoBERTBoundary(nn.Module):
         encoder = AutoModel.from_config(AutoConfig.for_model(model_type, **config))
         # Self-contained .pt handoff: TV6's downloader may fetch only this file.
         tokenizer_dir = path.parent / 'tokenizer'
-        if not tokenizer_dir.exists():
-            tokenizer_dir.mkdir(parents=True)
+        if not all((tokenizer_dir / name).is_file() for name in saved['tokenizer_files']):
+            tokenizer_dir.mkdir(parents=True, exist_ok=True)
             for name, content in saved['tokenizer_files'].items():
                 if Path(name).name != name or '/' in name or '\\' in name:
                     raise ValueError('Invalid embedded tokenizer filename')
-                (tokenizer_dir / name).write_bytes(content)
+                tmp = tokenizer_dir / (name + '.tmp')
+                tmp.write_bytes(content)
+                tmp.replace(tokenizer_dir / name)
         tokenizer = AutoTokenizer.from_pretrained(tokenizer_dir, use_fast=False, local_files_only=True)
         model = cls(encoder, tokenizer, **saved['model_config'])
         model.load_state_dict(saved['state_dict'])

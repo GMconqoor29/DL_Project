@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from huggingface_hub import HfApi, snapshot_download
-from huggingface_hub.errors import HfHubHTTPError, RevisionNotFoundError
+from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, RevisionNotFoundError
 from huggingface_hub.hf_api import RepoFile
 
 
@@ -266,6 +266,64 @@ def download_selected(
                 _verify_checkpoint_digest(local, expected, key)
             results[key] = local
     return results
+
+
+def download_backbones(
+    repos: tuple[str, ...],
+    patterns: tuple[str, ...],
+    cache_dir: Path | None = None,
+    checkpoint_cache: Path | None = None,
+    env_file: Path = ROOT / ".env",
+) -> int:
+    """Download public backbone snapshots anonymously first so org-scoped tokens never 403.
+
+    When vinai/phobert-base-v2 is gated on Hugging Face and the token lacks VinAI approval,
+    fall back to the team's pinned phobert_boundary checkpoint which embeds PhoBERT's config
+    and tokenizer.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    target_cache = cache_dir if cache_dir is not None else ROOT / "weights" / "hf"
+    ckpt_cache = checkpoint_cache if checkpoint_cache is not None else DEFAULT_CACHE
+    token = read_token(env_file)
+    for repo in repos:
+        try:
+            try:
+                path = snapshot_download(
+                    repo_id=repo, cache_dir=target_cache, allow_patterns=patterns,
+                    token=False, max_workers=2,
+                )
+            except (GatedRepoError, HfHubHTTPError) as error:
+                code = getattr(getattr(error, "response", None), "status_code", None)
+                if not token or (not isinstance(error, GatedRepoError) and code not in (401, 403)):
+                    raise
+                path = snapshot_download(
+                    repo_id=repo, cache_dir=target_cache, allow_patterns=patterns,
+                    token=token, max_workers=2,
+                )
+        except (GatedRepoError, HfHubHTTPError) as error:
+            code = getattr(getattr(error, "response", None), "status_code", None)
+            is_auth_block = isinstance(error, GatedRepoError) or code in (401, 403)
+            if repo == "vinai/phobert-base-v2" and is_auth_block and token:
+                rc = main([
+                    "--artifact", "phobert_boundary",
+                    "--cache-dir", str(ckpt_cache),
+                    "--env-file", str(env_file),
+                ])
+                if rc == 0:
+                    print(
+                        f"{repo}: repo gốc bị giới hạn quyền (HTTP {code or 403}); "
+                        "đã chuẩn bị cấu hình/tokenizer PhoBERT nhúng từ phobert_boundary."
+                    )
+                    continue
+            if isinstance(error, GatedRepoError):
+                print(f"{repo}: tài khoản Hugging Face chưa được cấp quyền truy cập model.", file=sys.stderr)
+            else:
+                print(f"{repo}: lỗi HTTP {code or '?'} khi tải model.", file=sys.stderr)
+            return 2
+        print(f"{repo}: {path}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
