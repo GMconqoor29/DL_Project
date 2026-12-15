@@ -1,0 +1,21 @@
+{
+  "control": "TRAIN sentence labels shuffled; Val labels untouched",
+  "sentence_auroc": 0.5770189277093466,
+  "note": "Boundary sentence AUROC only, not document AUROC; chance expectation ~0.5, not a forced pass.",
+  "status": "executed_not_accepted",
+  "n_val_documents": 749,
+  "doc_bootstrap": {
+    "sentence_auroc": {
+      "estimate": 0.5770189277093466,
+      "ci95": [
+        0.5497841658090659,
+        0.6024142861612598
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  },
+  "bootstrap_unit": "document, stratified by doc_label",
+  "bootstrap_seed": 42,
+  "interpretation": "CI excludes chance AUROC 0.5; intended chance-like sanity behavior not established. Not proof of data leakage."
+}

@@ -1,0 +1,344 @@
+{
+  "seed42/hybrid_lite_vs_phobert_doc.json": {
+    "task": "doc",
+    "difference": "A minus B",
+    "overall": {
+      "auroc": {
+        "estimate": 0.05089626499454736,
+        "ci95": [
+          0.036739963876772065,
+          0.06493188556434022
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "macro_f1": {
+        "estimate": 0.05257166371822675,
+        "ci95": [
+          0.03107600994604487,
+          0.07444252825576458
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed42/hybrid_vs_phobert_doc.json": {
+    "task": "doc",
+    "difference": "A minus B",
+    "overall": {
+      "auroc": {
+        "estimate": 0.028625954198473247,
+        "ci95": [
+          0.01706707504089423,
+          0.03927966534896401
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "macro_f1": {
+        "estimate": 0.00328210672392637,
+        "ci95": [
+          -0.01750044962714649,
+          0.024671606765580025
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed42/seqxgpt_lite_step_vs_phobert_boundary_seed42_step.json": {
+    "task": "boundary",
+    "difference": "A minus B",
+    "overall": {
+      "mae": {
+        "estimate": -2.3416988416988413,
+        "ci95": [
+          -2.617935380116959,
+          -2.0649343585341304
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "sentence_f1": {
+        "estimate": 0.11059679787149135,
+        "ci95": [
+          0.0955640542205544,
+          0.12451230609782024
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.10709318497913767,
+        "ci95": [
+          0.06854557127410349,
+          0.14571726190476186
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed42/seqxgpt_step_vs_phobert_boundary_seed42_step.json": {
+    "task": "boundary",
+    "difference": "A minus B",
+    "overall": {
+      "mae": {
+        "estimate": -2.2142857142857144,
+        "ci95": [
+          -2.48635,
+          -1.930480122980123
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "sentence_f1": {
+        "estimate": 0.10921584069796986,
+        "ci95": [
+          0.09482885766384305,
+          0.12356873000866532
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.13490959666203062,
+        "ci95": [
+          0.09842640343109164,
+          0.17164762126865665
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed43/hybrid_lite_vs_phobert_doc.json": {
+    "task": "doc",
+    "difference": "A minus B",
+    "overall": {
+      "auroc": {
+        "estimate": 0.05089626499454736,
+        "ci95": [
+          0.036739963876772065,
+          0.06493188556434022
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "macro_f1": {
+        "estimate": 0.05257166371822675,
+        "ci95": [
+          0.03107600994604487,
+          0.07444252825576458
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed43/hybrid_vs_phobert_doc.json": {
+    "task": "doc",
+    "difference": "A minus B",
+    "overall": {
+      "auroc": {
+        "estimate": 0.028625954198473247,
+        "ci95": [
+          0.01706707504089423,
+          0.03927966534896401
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "macro_f1": {
+        "estimate": 0.00328210672392637,
+        "ci95": [
+          -0.01750044962714649,
+          0.024671606765580025
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed43/seqxgpt_lite_step_vs_phobert_boundary_seed43_step.json": {
+    "task": "boundary",
+    "difference": "A minus B",
+    "overall": {
+      "mae": {
+        "estimate": -1.4652509652509653,
+        "ci95": [
+          -1.7436238532110089,
+          -1.2048669574543642
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "sentence_f1": {
+        "estimate": 0.07387278264672181,
+        "ci95": [
+          0.05936242315582992,
+          0.08730041774753954
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.05006954102920713,
+        "ci95": [
+          0.010762483130904176,
+          0.09157537721965256
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed43/seqxgpt_step_vs_phobert_boundary_seed43_step.json": {
+    "task": "boundary",
+    "difference": "A minus B",
+    "overall": {
+      "mae": {
+        "estimate": -1.337837837837838,
+        "ci95": [
+          -1.6212200095969291,
+          -1.0807428371067922
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "sentence_f1": {
+        "estimate": 0.07249182547320032,
+        "ci95": [
+          0.057535387139814875,
+          0.0861891557714777
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.07788595271210008,
+        "ci95": [
+          0.04016343107696552,
+          0.11577945989761265
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed44/hybrid_lite_vs_phobert_doc.json": {
+    "task": "doc",
+    "difference": "A minus B",
+    "overall": {
+      "auroc": {
+        "estimate": 0.05089626499454736,
+        "ci95": [
+          0.036739963876772065,
+          0.06493188556434022
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "macro_f1": {
+        "estimate": 0.05257166371822675,
+        "ci95": [
+          0.03107600994604487,
+          0.07444252825576458
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed44/hybrid_vs_phobert_doc.json": {
+    "task": "doc",
+    "difference": "A minus B",
+    "overall": {
+      "auroc": {
+        "estimate": 0.028625954198473247,
+        "ci95": [
+          0.01706707504089423,
+          0.03927966534896401
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "macro_f1": {
+        "estimate": 0.00328210672392637,
+        "ci95": [
+          -0.01750044962714649,
+          0.024671606765580025
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed44/seqxgpt_lite_step_vs_phobert_boundary_seed44_step.json": {
+    "task": "boundary",
+    "difference": "A minus B",
+    "overall": {
+      "mae": {
+        "estimate": -0.6293436293436294,
+        "ci95": [
+          -0.8769367588932806,
+          -0.35409238449565306
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "sentence_f1": {
+        "estimate": 0.03607730950284671,
+        "ci95": [
+          0.0214413226998544,
+          0.04986805441377528
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.03477051460361613,
+        "ci95": [
+          -0.0055722043128540845,
+          0.07779851701843485
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  },
+  "seed44/seqxgpt_step_vs_phobert_boundary_seed44_step.json": {
+    "task": "boundary",
+    "difference": "A minus B",
+    "overall": {
+      "mae": {
+        "estimate": -0.501930501930502,
+        "ci95": [
+          -0.7352506789788161,
+          -0.2538906763015948
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "sentence_f1": {
+        "estimate": 0.03469635232932522,
+        "ci95": [
+          0.020208516508609352,
+          0.04805368238211076
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      },
+      "pure_doc_accuracy": {
+        "estimate": 0.06258692628650908,
+        "ci95": [
+          0.024758434481611864,
+          0.10445888395474205
+        ],
+        "valid_replicates": 1000,
+        "iterations": 1000
+      }
+    }
+  }
+}

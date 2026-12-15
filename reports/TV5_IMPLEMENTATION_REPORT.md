@@ -88,8 +88,8 @@ paired bootstrap trực tiếp PhoBERT Boundary với SeqXGPT trong gói này.
 
 ## Chưa chạy / còn phụ thuộc
 
-- Đối chứng nhãn xáo trộn thật.
-- Recipe v2 đủ ba seed Boundary 42/43/44 (hiện mới chuẩn bị notebook và test code).
+- Nghiệm thu sanity: đã chạy nhãn xáo trộn thật nhưng AUROC 0.5770 chưa đạt kỳ vọng.
+- Recipe v2 đã chạy đủ seed 42/43/44; cần phân tích độ dao động và overfit, chưa thay model mặc định.
 - Phân tích lỗi định tính và hoàn thiện nội dung báo cáo đồ án.
 - Nghiệm thu Docker/web UI, auto-registration Fast và độ ổn định RAM trong phiên dài.
 
@@ -122,6 +122,9 @@ paired bootstrap trực tiếp PhoBERT Boundary với SeqXGPT trong gói này.
 ## Bước tiếp theo
 
 TV6 dùng revision HF thật để tích hợp auto-registration và kiểm tra Docker/web UI.
-Chạy notebook review để bổ sung sanity/3 seed recipe v2, không chọn model bằng Test.
+Đã nhận và kiểm tra đủ ba seed recipe v2 cùng lượt sanity. Xem
+[báo cáo v2](tv5_review_v2/README.md): seed44 tốt nhất theo Val, nhưng recipe mới
+chưa chứng minh cải thiện và sanity AUROC 0.5770 chưa đạt kỳ vọng chance-like.
+Chưa thay model HF/TV6; tiếp tục điều tra sanity và phân tích lỗi, không tune trên Test.
 
 Chi tiết lệnh và giao diện tích hợp: `docs/TV5_HANDOVER.md`.

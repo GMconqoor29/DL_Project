@@ -1,0 +1,61 @@
+{
+  "a": "review-v2 seed44 step (selected by Val)",
+  "b": "original-v1 seed42 step",
+  "limitation": "Different seeds; fixed-checkpoint comparison cannot isolate recipe effect.",
+  "paired_difference": {
+    "sentence_f1": {
+      "estimate": -0.0044174445092467485,
+      "ci95": [
+        -0.01395059688434822,
+        0.004965201893389523
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "mae": {
+      "estimate": -0.15250965250965232,
+      "ci95": [
+        -0.3440766380460987,
+        0.018517230650976126
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "pure_doc_accuracy": {
+      "estimate": -0.04311543810848406,
+      "ci95": [
+        -0.07067083333333332,
+        -0.015956108657834943
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_0": {
+      "estimate": 0.011583011583011615,
+      "ci95": [
+        -0.01919570708471558,
+        0.04406341694795597
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_1": {
+      "estimate": 0.038610038610038644,
+      "ci95": [
+        0.0037494994180149563,
+        0.0714285714285714
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    },
+    "acc_at_2": {
+      "estimate": 0.021235521235521193,
+      "ci95": [
+        -0.011429116684841903,
+        0.05465933669790917
+      ],
+      "valid_replicates": 1000,
+      "iterations": 1000
+    }
+  }
+}
