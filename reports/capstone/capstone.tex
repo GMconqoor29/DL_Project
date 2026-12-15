@@ -166,7 +166,7 @@
 \newcommand{\numtable}{\small\setlength{\tabcolsep}{5pt}}
 \renewcommand{\refname}{References}
 
-\renewcommand{\bibsection}{\section*{\refname}\addcontentsline{toc}{section}{References}}
+\renewcommand{\bibsection}{\section{\refname}}
 \setlength{\emergencystretch}{1.5em}
 \tikzset{stage/.style={draw=mainblue,rounded corners=2pt,fill=wash,align=center,font=\small,text width=36mm,minimum height=12mm},flow/.style={-{Latex},thick,mainblue}}
 \setlength{\parskip}{0.38\baselineskip plus 1pt}
@@ -207,7 +207,7 @@ Instructor: & &
 \section*{Abstract}
 An editor reviewing a Vietnamese article needs to know whether it contains generated text and where to start checking. We built a website that flags drafts for review and highlights the passage most likely to have been generated. To evaluate both predictions, we assembled 5,486 texts from news, Wikipedia and books. For each mixed text, we recorded the last sentence written by the human author.
 
-On 1,237 held-out texts, the selected Hybrid model ranked drafts more accurately than PhoBERT alone. At the validation cutoffs, the difference in classification was small. Among the detectors tested on unfamiliar generators, the adapted Qwen classifier ranked drafts most accurately. SeqXGPT Lite placed the start of a continuous passage within one sentence of the true position in 339 of 518 mixed texts. The default website uses two PhoBERT models on a CPU. In the one boundary run we evaluated, PhoBERT missed by more sentences on average than a midpoint guess.
+On 1,237 held-out texts, the selected Hybrid model ranked drafts more accurately than PhoBERT alone. At the validation cutoffs, the difference in classification was small. Among the detectors tested on unfamiliar generators, the adapted Qwen classifier ranked drafts most accurately. SeqXGPT Lite placed the start of a continuous passage within one sentence of the true position in 339 of 518 mixed texts. The default website uses two PhoBERT models on a CPU. Across three new training runs, PhoBERT missed the start by 2.19 to 3.90 sentences on average. Even the run selected on validation data fell short of a midpoint guess (2.03 sentences).
 
 \section*{Team contributions}
 Table~\ref{tab:people} summarizes how the team prepared the texts, trained and evaluated the detectors, and tested the website.
@@ -777,15 +777,17 @@ A second baseline learns the median fraction $b/N$ from mixed training texts. It
 Table~\ref{tab:boundary} compares each model with a midpoint guess on mixed drafts. For human drafts, the correct result is no highlight. For fully generated drafts, the highlight should start at the first sentence.
 \begin{table}[H]
 \centering\numtable
-\caption{Boundary results on the core test. MAE in sentences and within-one-sentence accuracy use the 518 mixed texts. Sentence F1 uses all 14,701 sentences. Pure accuracy uses the 719 pure texts.}
+\caption{Core test results. Revised PhoBERT uses seed 44 from Section~\ref{sec:reruns} covers the revised runs. MAE in sentences and within-one-sentence accuracy use the 518 mixed texts. Sentence F1 uses all 14,701 sentences. Pure accuracy uses the 719 pure texts.}
 \label{tab:boundary}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
 Method & Sentence F1 & MAE & Within 1 sentence & Pure accuracy \\
 \midrule
 Midpoint & .657 & 2.031 & .461 & .000 \\
-PhoBERT, raw & .864 & 2.405 & .477 & .694 \\
-PhoBERT, one cut & .864 & 2.338 & .492 & .707 \\
+PhoBERT original, raw & .864 & 2.405 & .477 & .694 \\
+PhoBERT original, one cut & .864 & 2.338 & .492 & .707 \\
+PhoBERT revised, raw & .858 & 2.378 & .496 & .655 \\
+PhoBERT revised, one cut & .859 & 2.185 & .531 & .663 \\
 SeqXGPT-style, raw & .895 & 1.672 & .566 & .726 \\
 SeqXGPT-style, one cut & .894 & 1.683 & .566 & .726 \\
 SeqXGPT Lite, raw & .895 & 1.517 & .656 & .697 \\
@@ -794,16 +796,16 @@ SeqXGPT Lite, one cut & .896 & 1.556 & .654 & .698 \\
 \end{tabular}
 \end{table}
 
-On the OOD mixed texts in these runs, the one-cut SeqXGPT Lite model averaged 1.618 sentences of error against 1.741 for SeqXGPT with PhoGPT features and 2.357 for PhoBERT. Across all mixed texts the Lite decoder placed 339 of 518 markers within one sentence. Requiring one continuous passage raised its mean error slightly compared with raw scores.
+On the OOD mixed texts in these runs, the one-cut SeqXGPT Lite model averaged 1.618 sentences of error against 1.741 for SeqXGPT with PhoGPT features and 2.357 for the original PhoBERT model. Across all mixed texts the Lite decoder placed 339 of 518 markers within one sentence. Requiring one continuous passage raised its mean error slightly compared with raw scores.
 
-On the full mixed set, the paired difference in one-cut MAE relative to PhoBERT was $-0.65$ sentences for SeqXGPT (95\% interval $[-0.90,-0.42]$) and $-0.78$ for Lite ($[-1.04,-0.52]$). These intervals describe the available runs. They do not measure variation between training seeds.
+On the full mixed set, the paired difference in one-cut MAE relative to the original PhoBERT model was $-0.65$ sentences for SeqXGPT (95\% interval $[-0.90,-0.42]$) and $-0.78$ for Lite ($[-1.04,-0.52]$). These intervals describe the available runs. They do not measure variation between training seeds.
 
 
 For SeqXGPT Lite, averaging each score with its neighbors raised pure-text accuracy from 0.697 to 0.757 but increased mixed-text MAE from 1.517 to 1.624 sentences. For an editor checking only the marked sentence, the exact match rate fell from 0.3707 to 0.3108 (Table~\ref{tab:distances}).
 
-In the single PhoBERT boundary run, the model scored 0.864 on sentence F1 but placed the transition farther from the true cut than the midpoint guess on average. Sentence F1 can stay high when many sentences far from the switch are correct. The observed MAE fell by 0.068 sentences with one cut, with a paired interval of $[-0.148,0.016]$ for decoded minus raw error.
+In the original PhoBERT boundary run, the model scored 0.864 on sentence F1 but placed the transition farther from the true cut than the midpoint guess on average. Sentence F1 can stay high when many sentences far from the switch are correct. The observed MAE fell by 0.068 sentences with one cut, with a paired interval of $[-0.148,0.016]$ for decoded minus raw error.
 
-For PhoBERT with one cut, the 95\% interval was $[2.1089,2.5575]$ for MAE and $[0.8519,0.8763]$ for sentence F1. The paired gain in pure-text accuracy over raw decoding was 1.25 percentage points with an interval of $[0.28,2.22]$ points. Only the interval for the change in pure-text accuracy excludes zero in this comparison of decoding rules.
+For the original PhoBERT model with one cut, the 95\% interval was $[2.1089,2.5575]$ for MAE and $[0.8519,0.8763]$ for sentence F1. The paired gain in pure-text accuracy over raw decoding was 1.25 percentage points with an interval of $[0.28,2.22]$ points. Only the interval for the change in pure-text accuracy excludes zero in this comparison of decoding rules.
 
 \begin{table}[H]
 \centering\numtable
@@ -814,8 +816,10 @@ For PhoBERT with one cut, the 95\% interval was $[2.1089,2.5575]$ for MAE and $[
 Method & Acc@0 & Acc@1 & Acc@2 & MAE \\
 \midrule
 Midpoint / training median & 0.1583 & 0.4614 & 0.6873 & 2.0309 \\
-PhoBERT raw & 0.2471 & 0.4768 & 0.6564 & 2.4054 \\
-PhoBERT one cut & 0.2548 & 0.4923 & 0.6680 & 2.3378 \\
+PhoBERT original, raw & 0.2471 & 0.4768 & 0.6564 & 2.4054 \\
+PhoBERT original, one cut & 0.2548 & 0.4923 & 0.6680 & 2.3378 \\
+PhoBERT revised, raw & 0.2510 & 0.4961 & 0.6583 & 2.3784 \\
+PhoBERT revised, one cut & 0.2664 & 0.5309 & 0.6892 & 2.1853 \\
 SeqXGPT raw & 0.2761 & 0.5656 & 0.7722 & 1.6718 \\
 SeqXGPT averaged & 0.2452 & 0.5695 & 0.7548 & 1.7432 \\
 SeqXGPT one cut & 0.2741 & 0.5656 & 0.7722 & 1.6834 \\
@@ -826,8 +830,35 @@ Lite one cut & 0.3687 & 0.6544 & 0.7896 & 1.5560 \\
 \end{tabular}
 \end{table}
 
+\subsection{Variation in PhoBERT boundary estimates}
+\label{sec:reruns}
+The original PhoBERT model missed the transition by 2.34 sentences on average. To see how sensitive the result was to training, we repeated the experiment with three random seeds under a revised schedule. We set a smaller learning rate for the pretrained encoder than for the newly trained prediction layer. This let the prediction layer adapt more quickly while keeping updates to the encoder small.
+
+For each run we saved the epoch with the lowest validation binary cross-entropy (BCE), a loss that penalizes confident mistakes. We used the same criterion to select seed 44 before comparing test results. Table~\ref{tab:reruns} shows how much a reader's experience could vary even with the training settings held fixed.
+
+\begin{table}[H]
+\centering\numtable
+\caption{Revised PhoBERT Boundary training. The last three columns use the same test texts and a single cut. MAE is in sentences.}
+\label{tab:reruns}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Seed & Epochs run & Epoch kept & Val. BCE & Sentence F1 & MAE & Acc@1 \\
+\midrule
+42 & 4 & 1 & 0.9313 & 0.7850 & 3.8977 & 0.2027 \\
+43 & 5 & 2 & 1.2468 & 0.8217 & 3.0212 & 0.3359 \\
+44 & 5 & 2 & 0.6387 & 0.8595 & 2.1853 & 0.5309 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the three runs, mean MAE was $3.0347\pm0.6991$ sentences and mean sentence F1 was $0.8221\pm0.0304$. The spread here is the standard deviation across runs. With seed 44, a reader checking the marked sentence and its two immediate neighbors would find the true start in 275 of 518 mixed drafts. The midpoint rule covered fewer starts within that distance but had a lower mean error (2.0309 versus 2.1853). A miss by two sentences and a miss by ten count equally against Acc@1 but contribute very differently to MAE.
+
+On the same drafts, the selected run reduced MAE by 0.1525 sentences relative to the original. The paired 95\% interval for revised minus original MAE was $[-0.3441,0.0185]$. The change in sentence F1 was $-0.0044$ with interval $[-0.0140,0.0050]$. Both intervals include zero. Accuracy on entirely human or entirely generated texts fell by 4.31 percentage points (95\% interval $[-7.07,-1.60]$). The two checkpoints differ in seed as well as training schedule, so we cannot attribute these changes to the schedule alone.
+
+With one cut, SeqXGPT and SeqXGPT Lite still located the start more closely than the selected revised model. Their paired MAE differences relative to seed 44 were $-0.5019$ sentences (95\% interval $[-0.7353,-0.2539]$) and $-0.6293$ ($[-0.8769,-0.3541]$), respectively.
+
 \subsection{Early and late switches}
-Figure~\ref{fig:boundpos} groups mixed drafts by the position of the first generated sentence and shows the average error in each group.
+Using the original checkpoints, Figure~\ref{fig:boundpos} groups mixed drafts by the position of the first generated sentence and shows the average error in each group.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}
@@ -862,13 +893,14 @@ The familiar track contains 219 positives and 170 human texts. The unfamiliar tr
 
 \begin{table}[H]
 \centering\numtable
-\caption{Boundary MAE in sentences for mixed texts only. The two tracks contain 120 and 398 mixed texts.}
+\caption{Boundary MAE in sentences for mixed texts with one cut per draft. The two tracks contain 120 and 398 mixed texts.}
 \label{tab:transfer}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
 Decoder & ID & OOD & OOD Acc@1 \\
 \midrule
-PhoBERT one cut & 2.2750 & 2.3568 & 0.5075 \\
+PhoBERT original & 2.2750 & 2.3568 & 0.5075 \\
+PhoBERT revised (seed 44) & 2.0833 & 2.2161 & 0.5302 \\
 SeqXGPT one cut & 1.4917 & 1.7412 & 0.5628 \\
 Lite one cut & 1.3500 & 1.6181 & 0.6457 \\
 \bottomrule
@@ -1061,7 +1093,7 @@ An earlier generation procedure left a space at the end of the prompt. The merge
 \subsection{Checking the split and the model}
 Our first evaluation assigned all 320 human test texts to the familiar track. This left the unfamiliar track without human comparisons and made an AUROC comparison invalid. We rebuilt the 30 core reports using the stored evaluation track, verified the data and prediction hashes and checked that the pooled metrics stayed unchanged. The 66 external reports were unaffected.
 
-For seed 42, validation loss reached its minimum at epoch 4 and then fluctuated (Figure~\ref{fig:loss}). We measured binary cross-entropy (BCE), a loss that penalizes confident mistakes. The two curves suggest possible overfitting in this run. We kept the checkpoint from epoch 4.
+For the original PhoBERT Boundary run with seed 42, validation loss reached its minimum at epoch 4 and then fluctuated (Figure~\ref{fig:loss}). We measured binary cross-entropy (BCE), a loss that penalizes confident mistakes. The two curves suggest possible overfitting in this run. We kept the checkpoint from epoch 4.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}
@@ -1072,9 +1104,14 @@ For seed 42, validation loss reached its minimum at epoch 4 and then fluctuated 
 \addlegendentry{Validation}
 \end{axis}
 \end{tikzpicture}
-\caption{PhoBERT Boundary, seed 42. Validation loss was lowest at epoch 4.}
+\caption{Original PhoBERT Boundary run, seed 42. Validation loss was lowest at epoch 4.}
 \label{fig:loss}
 \end{figure}
+
+\subsection{Training with shuffled sentence labels}
+We shuffled the training labels across sentences and kept the validation labels intact. This breaks the link between a sentence and its training label. If the resulting scores carry no information about authorship, a generated sentence should outrank a human sentence about half the time.
+
+The control run with seed 42 reached a sentence AUROC of 0.5770 on 749 validation documents. We resampled whole documents 1,000 times within each document class to keep sentences from the same text together. The 95\% interval $[0.5498,0.6024]$ excludes 0.5. The control therefore failed to establish chance performance. This result alone cannot establish data leakage. Repeating the shuffle and testing whether sentence position or the pretrained encoder retains predictive information would help identify the source.
 
 \subsection{Responsible use}
 An editor can use the highlight to ask for earlier drafts or check a source. A score cannot identify the writer, establish misconduct or justify a penalty. Even at the stricter cutoff, the selected PhoBERT model flagged eight human documents. The default website uses the more permissive primary cutoff.
@@ -1090,9 +1127,9 @@ Several versions of an article can occur within one split. Our bootstrap resampl
 \label{sec:end}
 The editor can ask the website to flag a draft and suggest a starting sentence. In our six-sentence example these are separate decisions, and the recorded disagreements give a practical reason to display both. On unfamiliar generators the evaluated QLoRA run achieved 0.965 document AUROC. For unfamiliar mixed texts, the tested SeqXGPT Lite model with one cut missed the join by 1.62 sentences on average.
 
-Fast is the configuration we verified on a CPU. In the single run we evaluated, its PhoBERT boundary model missed the join by 2.34 sentences on the pooled mixed set, compared with 2.03 for a midpoint guess. Before recommending automatic highlighting, we would measure Lite on the same host and record both the extra waiting time and the direction of each location error.
+Fast is the configuration we verified on a CPU. Its original PhoBERT boundary model missed the join by 2.34 sentences on the pooled mixed set, compared with 2.03 for a midpoint guess. The revised checkpoint selected on validation data averaged 2.19 sentences of error. It has yet to be tested in the website. Before recommending automatic highlighting, we would measure Lite on the same host and record both the extra waiting time and the direction of each location error.
 
-The next data collection could ask participating writers to retain their draft histories. With those records, we could test naturally revised passages and measure several switches in the same text. A matched rewriting test could carry the same documents through each stage to distinguish a change in the wording from a change in which documents pass filtering. For the current single-switch task, repeated boundary training would show how much the result depends on the run. Training on shuffled labels would check what the pipeline predicts when the labels carry no useful signal.
+The next data collection could ask participating writers to retain their draft histories. With those records, we could test naturally revised passages and measure several switches in the same text. A matched rewriting test could carry the same documents through each stage to distinguish a change in the wording from a change in which documents pass filtering. The variation across training runs and the above-chance result with shuffled labels warrant further checks before changing the default model.
 
 \begingroup\small\setlength{\bibsep}{4pt}
 \bibliographystyle{unsrtnat}
@@ -1184,7 +1221,7 @@ Component & Setting \\
 Core data split & Grouped by source article ID, seed 42 \\
 Mixed construction & Qwen2.5-7B and Llama-3.1-8B, initial temperature 0.7, top-$p$ 0.9, repetition penalty 1.08 \\
 PhoBERT and hybrid document runs & Seeds 42, 43 and 44 \\
-PhoBERT boundary run & Seed 42. Selected checkpoint at epoch 4 \\
+Original PhoBERT boundary run & Seed 42, epoch 4 \\
 PhoBERT boundary context & Up to five sentences per window, stride one \\
 Document low-false-alarm calibration & Up to five false alarms on 500 validation humans \\
 Uncertainty estimates & 1,000 document-level bootstrap replicates \\
@@ -1203,12 +1240,12 @@ Model & Optimization & Architecture and selection \\
 PhoBERT Doc and both hybrids & BCE, encoder $2\times10^{-5}$, head $10^{-4}$, batch 4, accumulation 4, weight decay 0.01, warm-up fraction 0.1 & PhoBERT-base-v2, attention width 256, hybrid hidden width 256, dropout 0.15. Up to 6 epochs, patience 2, validation AUROC then loss. \\
 QLoRA & Cross-entropy, $2\times10^{-4}$, batch 1, accumulation 16, 2 epochs, validation AUROC & Qwen2.5-1.5B, 1,024 tokens, 4-bit NF4 with double quantization, rank 16, scale parameter $\alpha=32$, dropout 0.05. \\
 SeqXGPT and Lite & Sentence BCE, $10^{-3}$, batch 16, 10 epochs, minimum validation loss & Two 32-channel convolutions, kernel 3. Two BiLSTM layers with 32 units per direction. \\
-PhoBERT Boundary & Sentence BCE, $2\times10^{-5}$, accumulation 4, two windows per encoder batch, patience 3 & PhoBERT-base-v2, 256 tokens per chunk, LSTM width 128 per direction, dropout 0.1. Stopped at 7 of 10 epochs, best validation BCE 0.8354763. \\
+Original PhoBERT Boundary & Sentence BCE, $2\times10^{-5}$, accumulation 4, two windows per encoder batch, patience 3 & PhoBERT-base-v2, 256 tokens per chunk, LSTM width 128 per direction, dropout 0.1. Stopped at 7 of 10 epochs, best validation BCE 0.8354763. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The document settings follow \reportpath{scripts/run_tv3_kaggle.sh} and \reportpath{src/models/doc_classifier.py}. The QLoRA and SeqXGPT settings follow \reportpath{scripts/train_qlora.py} and \reportpath{src/models/boundary_seqxgpt.py}. For PhoBERT Boundary we used the original runner and model configuration at \texttt{f47c579}. The later recipe with separate learning rates has no completed three-seed result. The shuffled-label control also remains unreported.
+The document settings follow \reportpath{scripts/run_tv3_kaggle.sh} and \reportpath{src/models/doc_classifier.py}. The QLoRA and SeqXGPT settings follow \reportpath{scripts/train_qlora.py} and \reportpath{src/models/boundary_seqxgpt.py}. For PhoBERT Boundary we used the original runner and model configuration at \texttt{f47c579}. The revised runs used an encoder learning rate of $2\times10^{-5}$, a head learning rate of $10^{-3}$, weight decay 0.01, four accumulation steps and a 10\% linear warm-up. Table~\ref{tab:reruns} reports the selected epochs. The shuffled control reached its lowest validation BCE (0.6914) at epoch 1.
 
 \clearpage
 \section{Additional evaluation tables}
@@ -1313,7 +1350,7 @@ Fast-DetectGPT (PhoGPT) & 0.7702 & [0.7441, 0.7971] & [0.6298, 0.6775] \\
 \bottomrule
 \end{tabular}
 \end{table}
-For the fitted PhoBERT boundary model, even the lower end of the one-cut MAE interval in Table~\ref{tab:mae_ci} exceeds two sentences. Reviewing only the marked sentence would have missed most true starts in this run (Table~\ref{tab:distances}).
+For the original PhoBERT boundary model, even the lower end of the one-cut MAE interval in Table~\ref{tab:mae_ci} exceeds two sentences. Reviewing only the marked sentence would have missed most true starts in this run (Table~\ref{tab:distances}).
 
 \begin{table}[H]
 \centering\numtable
@@ -1396,7 +1433,7 @@ All four intervals include 1\%. Hybrid and Hybrid Lite each flagged five human t
 \clearpage
 \section{Code map and reproduction}
 \subsection{Project records}
-This report follows the scope and workstreams in \reportpath{docs/PROJECT_PLAN.md} at Git revision \texttt{b9cf7cf}. Table~\ref{tab:records} points to the records for the figures and results. Use the released split counts and measured outputs when comparing with a design target in the plan.
+This report follows the scope and workstreams in \reportpath{docs/PROJECT_PLAN.md} at Git revision \texttt{607b401}. Table~\ref{tab:records} points to the records for the figures and results. Use the released split counts and measured outputs when comparing with a design target in the plan.
 
 \begin{table}[H]
 \centering\numtable
@@ -1408,6 +1445,7 @@ Record & Repository path \\
 \midrule
 Dataset counts and quality checks & \reportpath{data/README.md} and \reportpath{data/qc/qc_report.json} \\
 Core test metrics and bootstrap & \reportpath{reports/tv5_results/main_summary.json} and \reportpath{reports/tv5_results/paired_summary.json} \\
+Revised boundary results & \reportpath{reports/tv5_review_v2/} contains the seed histories, paired comparisons, \reportpath{v2_vs_v1.json} and \reportpath{sanity_check.json}. \\
 Detailed report locations & \reportpath{reports/tv5_results/hf_reports_manifest.json} \\
 Multi-seed and external tests & \reportpath{reports/tv5_results/seed_summary.json} \\
 Grouped scores and curves & \reportpath{reports/plots/breakdown_summary.json} \\
