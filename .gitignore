@@ -1,9 +1,30 @@
 # Python & Environment
 .venv/
+venv/
+env/
+.tox/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+hf_cache/
+huggingface_cache/
+.huggingface/
 .env
+.env.*
+!.env.example
+HF_TOKEN
+HF_TOKEN.*
 __pycache__/
 *.py[cod]
 .vscode/
+tmp/
+temp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
 
 # Tài liệu nháp / bài báo PDF tham khảo local
 *.pdf
@@ -34,6 +55,12 @@ checkpoints/
 *.pth
 *.bin
 *.safetensors
+*.ckpt
+*.onnx
+*.h5
+*.hdf5
+*.parquet
+*.arrow
 
 # TV2: cache đặc trưng thật (trên HF), kết quả chạy
 features_cache/

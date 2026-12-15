@@ -264,7 +264,7 @@ class PairExtractor:
         dt = DTYPES[self.dtype]
         self.placement = resolve_placement(self.placement)
         if self.placement == "single":
-            dev = "cuda:0" if torch.cuda.is_available() else "cpu"
+            dev = self.devices[0]
             self.devices = (dev, dev)
         if self.placement in ("two-gpu", "single"):
             if self.placement == "two-gpu" and (not torch.cuda.is_available() or torch.cuda.device_count() < 2):
