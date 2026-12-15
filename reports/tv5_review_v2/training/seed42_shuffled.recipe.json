@@ -1,0 +1,11 @@
+{
+  "recipe": "tv5-review-v2",
+  "encoder_lr": 2e-05,
+  "head_lr": 0.001,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.1,
+  "accumulation": 4,
+  "seed": 42,
+  "selected_epoch": 1,
+  "best_val_bce": 0.6913607649331208
+}
