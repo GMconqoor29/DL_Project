@@ -1,0 +1,81 @@
+{
+  "source_archive": "tv5_handover (1).zip",
+  "run_commit": "bedea35",
+  "recipe": "tv5-review-v2",
+  "official_seeds": [
+    42,
+    43,
+    44
+  ],
+  "sanity_seed": 42,
+  "evaluation_reports": 100,
+  "models": 34,
+  "missing": [],
+  "checkpoint_checks": {
+    "42": {
+      "metadata": {
+        "seed": 42,
+        "commit": "bedea35",
+        "data_version": "data-v1",
+        "shuffle_labels": false,
+        "train_path": "/kaggle/working/DL_Project_TV5/data/processed/train.jsonl",
+        "val_path": "/kaggle/working/DL_Project_TV5/data/processed/val.jsonl",
+        "best_val_bce": 0.9312939198098441,
+        "train_sha256": "de36c589256ee60c061f858a8700227bf6c05d513cb759c5d720a48def5fe424",
+        "val_sha256": "5b3d97fed4590111f8f12e591353b74350fbb378ef495081ef6878f94e311b13",
+        "source_sha256": "5afa23ae36bcf7ea10ea39d35edcf1d90c4f3b72556ab1510cd4062947666fb1"
+      },
+      "tensors": 209,
+      "tokenizer_files": 5
+    },
+    "43": {
+      "metadata": {
+        "seed": 43,
+        "commit": "bedea35",
+        "data_version": "data-v1",
+        "shuffle_labels": false,
+        "train_path": "/kaggle/working/DL_Project_TV5/data/processed/train.jsonl",
+        "val_path": "/kaggle/working/DL_Project_TV5/data/processed/val.jsonl",
+        "best_val_bce": 1.246802331937582,
+        "train_sha256": "de36c589256ee60c061f858a8700227bf6c05d513cb759c5d720a48def5fe424",
+        "val_sha256": "5b3d97fed4590111f8f12e591353b74350fbb378ef495081ef6878f94e311b13",
+        "source_sha256": "5afa23ae36bcf7ea10ea39d35edcf1d90c4f3b72556ab1510cd4062947666fb1"
+      },
+      "tensors": 209,
+      "tokenizer_files": 5
+    },
+    "44": {
+      "metadata": {
+        "seed": 44,
+        "commit": "bedea35",
+        "data_version": "data-v1",
+        "shuffle_labels": false,
+        "train_path": "/kaggle/working/DL_Project_TV5/data/processed/train.jsonl",
+        "val_path": "/kaggle/working/DL_Project_TV5/data/processed/val.jsonl",
+        "best_val_bce": 0.6386725753810316,
+        "train_sha256": "de36c589256ee60c061f858a8700227bf6c05d513cb759c5d720a48def5fe424",
+        "val_sha256": "5b3d97fed4590111f8f12e591353b74350fbb378ef495081ef6878f94e311b13",
+        "source_sha256": "5afa23ae36bcf7ea10ea39d35edcf1d90c4f3b72556ab1510cd4062947666fb1"
+      },
+      "tensors": 209,
+      "tokenizer_files": 5
+    },
+    "42_shuffled": {
+      "metadata": {
+        "seed": 42,
+        "commit": "bedea35",
+        "data_version": "data-v1",
+        "shuffle_labels": true,
+        "train_path": "/kaggle/working/DL_Project_TV5/data/processed/train.jsonl",
+        "val_path": "/kaggle/working/DL_Project_TV5/data/processed/val.jsonl",
+        "best_val_bce": 0.6913607649331208,
+        "train_sha256": "de36c589256ee60c061f858a8700227bf6c05d513cb759c5d720a48def5fe424",
+        "val_sha256": "5b3d97fed4590111f8f12e591353b74350fbb378ef495081ef6878f94e311b13",
+        "source_sha256": "5afa23ae36bcf7ea10ea39d35edcf1d90c4f3b72556ab1510cd4062947666fb1"
+      },
+      "tensors": 209,
+      "tokenizer_files": 5
+    }
+  },
+  "verification": "CRC, finite tensors and C3 metrics verified locally; no weights included in Git"
+}

@@ -1,0 +1,14 @@
+{
+  "requirements-tv5.txt": "24dd7880fcc349797d5bb3acfd3867c0db604dea596d42b6f63ccc979365e4d3",
+  "src/models/boundary_phobert.py": "5afa23ae36bcf7ea10ea39d35edcf1d90c4f3b72556ab1510cd4062947666fb1",
+  "src/evaluation/metrics.py": "06ae34ec9446ed6ad0ed3de06e70af7852bce65a3b4334088fdba6a4bf819966",
+  "src/evaluation/bootstrap.py": "9842781f9bd8627243f965b0275bf000a98edbfea1dc9f27162c86f68627bce6",
+  "src/evaluation/evaluate.py": "e4924c8529638dacf05c9873f43e1f6dff2150b59d9639b3d3dd3938c5150c0c",
+  "scripts/run_tv5.py": "f9cde8212a38fae823c8644e735423944823473f73f97c559299edc0599ea045",
+  "scripts/compare_tv5_models.py": "2904e25f0c267bf7d0189ada1bb3a4c1dd6f6d8459a2a4bca068e81ff399da81",
+  "scripts/publish_tv5_handover.py": "cd3a7e034295e66a5c0147c67e85aee39d8cf97247007931a1afbada02c26cdf",
+  "scripts/publish_tv5_reports.py": "24d4e1932fdaae3dc15112330274ebb809f9d6de9b96b80314fdf65138b83fb2",
+  "scripts/make_tv5_fake_predictions.py": "eb3ebc1d6b8bba89c4f905c296dfb51a5905292438de3dc4483af77a31d22be1",
+  "tests/test_tv5_evaluation.py": "381fdc3155e216d749278d405ea06424c4c8073ddcdb8cb55b3062c3aa884a8d",
+  "tests/test_tv5_boundary.py": "8409023ebc3870031c2798320916ce53d9de9eb7582c12ff3b922bb6602bfd52"
+}
