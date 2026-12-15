@@ -1,0 +1,154 @@
+{
+  "status": "passed",
+  "n": 20,
+  "device": "cpu",
+  "mock": false,
+  "results": [
+    {
+      "sample_id": "train_human_0568",
+      "seconds": 83.531,
+      "rss_mb": 2002.11,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 19
+    },
+    {
+      "sample_id": "train_human_0775",
+      "seconds": 2.297,
+      "rss_mb": 2020.39,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 9
+    },
+    {
+      "sample_id": "train_human_0306",
+      "seconds": 2.359,
+      "rss_mb": 2022.98,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 9
+    },
+    {
+      "sample_id": "train_human_0750",
+      "seconds": 2.031,
+      "rss_mb": 2023.51,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 8
+    },
+    {
+      "sample_id": "train_human_0215",
+      "seconds": 2.079,
+      "rss_mb": 2023.28,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 11
+    },
+    {
+      "sample_id": "train_ai_sailor2_0365",
+      "seconds": 0.921,
+      "rss_mb": 2024.87,
+      "label": "AI",
+      "n_sentences": 6
+    },
+    {
+      "sample_id": "train_ai_sailor2_0215",
+      "seconds": 1.438,
+      "rss_mb": 2027.22,
+      "label": "AI",
+      "n_sentences": 6
+    },
+    {
+      "sample_id": "train_ai_qwen_0085",
+      "seconds": 2.25,
+      "rss_mb": 2028.12,
+      "label": "AI",
+      "n_sentences": 10
+    },
+    {
+      "sample_id": "train_ai_qwen_0207",
+      "seconds": 2.234,
+      "rss_mb": 2028.73,
+      "label": "AI",
+      "n_sentences": 8
+    },
+    {
+      "sample_id": "train_ai_qwen_0214",
+      "seconds": 1.532,
+      "rss_mb": 2029.13,
+      "label": "AI",
+      "n_sentences": 7
+    },
+    {
+      "sample_id": "train_mixed_qwen_1381",
+      "seconds": 1.156,
+      "rss_mb": 2029.21,
+      "label": "Lai",
+      "n_sentences": 8
+    },
+    {
+      "sample_id": "train_mixed_qwen_1133",
+      "seconds": 1.672,
+      "rss_mb": 2026.9,
+      "label": "Lai",
+      "n_sentences": 10
+    },
+    {
+      "sample_id": "train_mixed_qwen_0184",
+      "seconds": 4.718,
+      "rss_mb": 2056.66,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 17
+    },
+    {
+      "sample_id": "train_mixed_qwen_0455",
+      "seconds": 3.813,
+      "rss_mb": 2057.38,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 18
+    },
+    {
+      "sample_id": "train_mixed_qwen_1612",
+      "seconds": 3.75,
+      "rss_mb": 2055.83,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 23
+    },
+    {
+      "sample_id": "train_mixed_qwen_0145",
+      "seconds": 1.016,
+      "rss_mb": 2057.64,
+      "label": "Lai",
+      "n_sentences": 6
+    },
+    {
+      "sample_id": "val_human_0200",
+      "seconds": 1.109,
+      "rss_mb": 2058.08,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 7
+    },
+    {
+      "sample_id": "val_human_0162",
+      "seconds": 2.937,
+      "rss_mb": 2058.33,
+      "label": "Lai",
+      "n_sentences": 18
+    },
+    {
+      "sample_id": "val_mixed_qwen_0213",
+      "seconds": 2.454,
+      "rss_mb": 2058.37,
+      "label": "Ng\u01b0\u1eddi",
+      "n_sentences": 11
+    },
+    {
+      "sample_id": "val_mixed_qwen_0245",
+      "seconds": 1.234,
+      "rss_mb": 2055.69,
+      "label": "AI",
+      "n_sentences": 9
+    }
+  ],
+  "total_seconds": 132.406,
+  "tv6_source_sha256": "04bfb8ba39dcdb7f62fe58ba5b82e97d010c9351d1053b5c6b7d6ae38bd526e7",
+  "tv6_revision": "47ffde5f0454ae24af79e18286278626004638ef",
+  "doc_revision": "15a841e0141134efb84090794f3d378b7d827b4e",
+  "boundary_sha256": "0b98167bde41e5bc9ec309a76327d44d073d3cc1cb5653088d9e527a46d77031",
+  "limitation": "Adapter smoke only; does not verify Docker, web UI auto-registration or long-running memory stability."
+}

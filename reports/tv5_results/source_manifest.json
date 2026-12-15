@@ -1,0 +1,10 @@
+{
+  "requirements-tv5.txt": "24dd7880fcc349797d5bb3acfd3867c0db604dea596d42b6f63ccc979365e4d3",
+  "src/models/boundary_phobert.py": "971a4a6773503d55f21eebb645b2763fdb277fab11c1f2b863f774e38392e390",
+  "src/evaluation/metrics.py": "06ae34ec9446ed6ad0ed3de06e70af7852bce65a3b4334088fdba6a4bf819966",
+  "src/evaluation/bootstrap.py": "9842781f9bd8627243f965b0275bf000a98edbfea1dc9f27162c86f68627bce6",
+  "src/evaluation/evaluate.py": "2f0b8ea9b3d77e395183640386cb293273e75b942818fa86470fee2e1be389f5",
+  "scripts/run_tv5.py": "d355c0f2f62fae92815aabd66e3daa1a70591a8dc5060ff454d25547d935cc2c",
+  "tests/test_tv5_evaluation.py": "2b0ec09e4d7b6ac5884e45c57951d2c5bd8cd2192c8cdfb27125a0a568b0c47f",
+  "tests/test_tv5_boundary.py": "6cab47b71618fc3189cd321d099d33004a70569dacd3794bc510f143577e82b6"
+}

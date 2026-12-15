@@ -40,6 +40,7 @@ data/processed/
 data/calib/
 data/stress_test/
 data/features_cache/
+data/token_counts/
 preds/
 data/qc/*
 !data/qc/qc_report.json
@@ -68,3 +69,9 @@ runs/
 # cache GIẢ cho sample_debug (nhỏ, commit để TV3/TV4 dùng ngay)
 !data/fake_cache/
 !data/fake_cache/**
+.venv-tv5/
+reports/tv5_verified/
+reports/tv5_archive/
+reports/tv5_corrected/
+reports/tv5_comparisons/
+reports/tv5_publish/

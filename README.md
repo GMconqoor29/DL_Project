@@ -6,6 +6,15 @@ Dự án phát hiện văn bản tiếng Việt do AI sinh ra ở hai mức:
 
 Kèm demo Gradio chạy bằng Docker trên CPU.
 
+## TV5 — Boundary PhoBERT và đánh giá
+
+Code TV5, kiểm thử và kết quả Kaggle data-v1 đã được bổ sung. PhoBERT Boundary seed 42
+chọn checkpoint epoch 4; xem [kết quả đã chạy](reports/tv5_results/).
+Weights/tokenizer và C3 đã bàn giao qua HF; xem [manifest revision](reports/tv5_results/hf_handover_manifest.json).
+GitHub giữ bảng tổng hợp; báo cáo chi tiết được lưu HF theo [manifest báo cáo](reports/tv5_results/hf_reports_manifest.json).
+Chạy [notebook Kaggle/Colab](scripts/kaggle_colab_tv5.ipynb) với GPU và secret `HF_TOKEN`.
+Xem [hướng dẫn bàn giao](docs/TV5_HANDOVER.md) và [báo cáo triển khai](reports/TV5_IMPLEMENTATION_REPORT.md).
+
 ## Tài liệu
 
 | Tài liệu | Nội dung |

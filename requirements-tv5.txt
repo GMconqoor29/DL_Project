@@ -1,0 +1,8 @@
+# Standalone TV5 environment; do NOT combine with requirements.txt's hub>=2.
+# transformers 4.47 requires huggingface-hub<1. Keep Kaggle's existing torch.
+torch>=2.6,<3
+transformers==4.47.1
+huggingface-hub>=0.26,<1.0
+pyvi==0.1.1
+numpy>=1.26,<3
+pytest>=8,<10
