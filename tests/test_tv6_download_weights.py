@@ -140,6 +140,73 @@ class DownloadWeightsTest(unittest.TestCase):
                 with self.assertRaisesRegex(weights.DownloadError, "SHA-256"):
                     weights.download_selected(self.manifest, [key], inventories, Path(temp) / "cache", None)
 
+    def test_public_backbones_do_not_send_org_scoped_token(self):
+        calls = []
+
+        def fake_download(**kwargs):
+            calls.append(kwargs)
+            if kwargs["token"] not in (False, None):
+                raise AssertionError("Public backbone should not send restricted HF_TOKEN first")
+            return "/tmp/phobert"
+
+        with tempfile.TemporaryDirectory() as temp:
+            env_file = Path(temp) / ".env"
+            env_file.write_text("HF_TOKEN=hf_org_scoped_only\n", encoding="utf-8")
+            with patch.dict("os.environ", {"HF_TOKEN": ""}), patch.object(
+                weights, "snapshot_download", side_effect=fake_download
+            ):
+                rc = weights.download_backbones(
+                    ("vinai/phobert-base-v2",), ("*.json",), cache_dir=Path(temp) / "hf", env_file=env_file
+                )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertIs(calls[0]["token"], False)
+
+    def test_gated_backbone_falls_back_to_configured_token(self):
+        calls = []
+
+        def fake_download(**kwargs):
+            calls.append(kwargs["token"])
+            if kwargs["token"] is False:
+                resp = SimpleNamespace(status_code=401, headers={}, request=None)
+                raise weights.HfHubHTTPError("401 Unauthorized", response=resp)
+            return "/tmp/gated"
+
+        with tempfile.TemporaryDirectory() as temp:
+            env_file = Path(temp) / ".env"
+            env_file.write_text("HF_TOKEN=hf_valid_token\n", encoding="utf-8")
+            with patch.dict("os.environ", {"HF_TOKEN": ""}), patch.object(
+                weights, "snapshot_download", side_effect=fake_download
+            ):
+                rc = weights.download_backbones(
+                    ("org/gated-backbone",), ("*.json",), cache_dir=Path(temp) / "hf", env_file=env_file
+                )
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, [False, "hf_valid_token"])
+
+    def test_gated_phobert_falls_back_to_embedded_boundary_checkpoint(self):
+        def always_gated(**kwargs):
+            resp = SimpleNamespace(status_code=403, headers={}, request=None)
+            raise weights.GatedRepoError("403 Forbidden", response=resp)
+
+        with tempfile.TemporaryDirectory() as temp:
+            env_file = Path(temp) / ".env"
+            env_file.write_text("HF_TOKEN=hf_org_scoped_only\n", encoding="utf-8")
+            ckpt_cache = Path(temp) / "weights" / "hf"
+            with patch.dict("os.environ", {"HF_TOKEN": ""}), patch.object(
+                weights, "snapshot_download", side_effect=always_gated
+            ), patch.object(weights, "main", return_value=0) as fallback_main:
+                rc = weights.download_backbones(
+                    ("vinai/phobert-base-v2",), ("*.json",),
+                    cache_dir=ckpt_cache, checkpoint_cache=ckpt_cache, env_file=env_file,
+                )
+        self.assertEqual(rc, 0)
+        fallback_main.assert_called_once_with([
+            "--artifact", "phobert_boundary",
+            "--cache-dir", str(ckpt_cache),
+            "--env-file", str(env_file),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

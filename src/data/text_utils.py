@@ -351,45 +351,6 @@ def _norm_for_minhash(text: str) -> str:
     return re.sub(r"\s+", " ", norm).strip()
 
 
-def char_ngrams(text: str, n: int = 5) -> Set[str]:
-    """Tạo tập 5-gram ký tự đã chuẩn hóa (lowercase, bỏ dấu câu)."""
-    norm = _norm_for_minhash(text)
-    if len(norm) <= n:
-        return {norm} if norm else set()
-    return {norm[i : i + n] for i in range(len(norm) - n + 1)}
-
-
-def minhash_signature(text: str, n: int = 5, num_bins: int = 64) -> Tuple[int, ...]:
-    """Tính chữ ký One-Permutation MinHash 64-bin cho 5-gram ký tự (tốc độ C via zlib.crc32)."""
-    grams = char_ngrams(text, n=n)
-    if not grams:
-        return (0,) * num_bins
-    inf = 1 << 32
-    bins = [inf] * num_bins
-    crc32 = zlib.crc32
-    mask = num_bins - 1
-    for g in grams:
-        hv = crc32(g.encode("utf-8"))
-        b = hv & mask
-        val = hv >> 6
-        if val < bins[b]:
-            bins[b] = val
-    # Densify các bin rỗng nếu văn bản quá ngắn
-    for i in range(num_bins):
-        if bins[i] == inf:
-            bins[i] = bins[(i + 1) & mask] if bins[(i + 1) & mask] != inf else 0
-    return tuple(bins)
-
-
-def jaccard_5gram(text_a: str, text_b: str) -> float:
-    """Tính Jaccard chính xác trên tập 5-gram ký tự."""
-    ga = char_ngrams(text_a, n=5)
-    gb = char_ngrams(text_b, n=5)
-    if not ga or not gb:
-        return 0.0
-    return len(ga & gb) / len(ga | gb)
-
-
 class MinHashLSHIndex:
     """Chỉ mục LSH (16 bands x 4 rows) bằng One-Permutation MinHash để lọc nhanh Jaccard >= 0.8."""
 

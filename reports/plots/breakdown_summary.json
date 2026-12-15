@@ -1,4 +1,5 @@
 {
+  "length_unit": "tokens",
   "roc": {
     "Test-ID": {
       "hybrid_lite": 0.9535186677410691,
@@ -51,28 +52,28 @@
   },
   "length": {
     "<250": {
-      "hybrid_lite": 0.9498957832291166,
-      "hybrid": 0.9178892095558763,
-      "phobert_doc": 0.8898909732243065,
-      "qlora-qwen15b": 0.9638247554914221,
-      "zs-binoculars-phogpt4b": 0.8001843835177168,
-      "zs-fastdetectgpt-phogpt4b": 0.7328843995510662
+      "hybrid_lite": 0.9384904086738949,
+      "hybrid": 0.9081456769530164,
+      "phobert_doc": 0.8818320822907979,
+      "qlora-qwen15b": 0.9605921601334445,
+      "zs-binoculars-phogpt4b": 0.8143452877397832,
+      "zs-fastdetectgpt-phogpt4b": 0.739310536558243
     },
     "250-450": {
-      "hybrid_lite": 0.9399613220815752,
-      "hybrid": 0.9213444343982319,
-      "phobert_doc": 0.8943452380952381,
-      "qlora-qwen15b": 0.9770569620253164,
-      "zs-binoculars-phogpt4b": 0.8334337954591119,
-      "zs-fastdetectgpt-phogpt4b": 0.7730309423347398
+      "hybrid_lite": 0.94748613016026,
+      "hybrid": 0.928822083008983,
+      "phobert_doc": 0.9037575218395918,
+      "qlora-qwen15b": 0.9801930039169169,
+      "zs-binoculars-phogpt4b": 0.8246901681679455,
+      "zs-fastdetectgpt-phogpt4b": 0.7749317319692084
     },
     ">450": {
-      "hybrid_lite": 0.958444247264123,
-      "hybrid": 0.9432613625160209,
-      "phobert_doc": 0.9198461993493049,
-      "qlora-qwen15b": 0.9888593118406783,
-      "zs-binoculars-phogpt4b": 0.8579315784284728,
-      "zs-fastdetectgpt-phogpt4b": 0.8233264320220842
+      "hybrid_lite": 0.9571532316630356,
+      "hybrid": 0.9389978213507625,
+      "phobert_doc": 0.9066811909949165,
+      "qlora-qwen15b": 0.9871701767126604,
+      "zs-binoculars-phogpt4b": 0.8913096102638586,
+      "zs-fastdetectgpt-phogpt4b": 0.8559670781893004
     }
   },
   "domain": {
@@ -103,52 +104,52 @@
   },
   "generator_doctype": {
     "[ID] Qwen2.5-7B / ai": {
-      "hybrid_lite": 0.9803245436105477,
-      "hybrid": 0.9755578093306289,
-      "phobert_doc": 0.9536511156186612,
-      "qlora-qwen15b": 0.996551724137931,
-      "zs-binoculars-phogpt4b": 0.924340770791075,
-      "zs-fastdetectgpt-phogpt4b": 0.8636916835699797
+      "hybrid_lite": 0.9794719827586207,
+      "hybrid": 0.9752155172413793,
+      "phobert_doc": 0.9603448275862069,
+      "qlora-qwen15b": 0.9925646551724138,
+      "zs-binoculars-phogpt4b": 0.9268318965517242,
+      "zs-fastdetectgpt-phogpt4b": 0.8685344827586207
     },
     "[ID] Qwen2.5-7B / mixed_human_ai": {
-      "hybrid_lite": 0.9296813725490196,
-      "hybrid": 0.8904901960784314,
-      "phobert_doc": 0.8577205882352941,
-      "qlora-qwen15b": 0.9819362745098039,
-      "zs-binoculars-phogpt4b": 0.7123039215686274,
-      "zs-fastdetectgpt-phogpt4b": 0.6653431372549019
+      "hybrid_lite": 0.9307291666666667,
+      "hybrid": 0.894453125,
+      "phobert_doc": 0.8721614583333334,
+      "qlora-qwen15b": 0.9761067708333333,
+      "zs-binoculars-phogpt4b": 0.7160416666666667,
+      "zs-fastdetectgpt-phogpt4b": 0.6689322916666667
     },
     "[ID] Sailor2-8B-Chat / ai": {
-      "hybrid_lite": 0.9832773109243698,
-      "hybrid": 0.9746638655462185,
-      "phobert_doc": 0.9589915966386554,
-      "qlora-qwen15b": 0.9949579831932773,
-      "zs-binoculars-phogpt4b": 0.9289915966386555,
-      "zs-fastdetectgpt-phogpt4b": 0.8401680672268907
+      "hybrid_lite": 0.9819866071428571,
+      "hybrid": 0.9759375,
+      "phobert_doc": 0.9629464285714285,
+      "qlora-qwen15b": 0.9926339285714286,
+      "zs-binoculars-phogpt4b": 0.9307142857142857,
+      "zs-fastdetectgpt-phogpt4b": 0.8450446428571429
     },
     "[OOD] gemma-3-12b-it / ai": {
-      "hybrid_lite": 0.9858333333333333,
-      "hybrid": 0.9859833333333333,
-      "phobert_doc": 0.9476333333333333,
-      "qlora-qwen15b": 0.9704833333333334,
-      "zs-binoculars-phogpt4b": 0.9949,
-      "zs-fastdetectgpt-phogpt4b": 0.9569
+      "hybrid_lite": 0.9876796875,
+      "hybrid": 0.9846640625,
+      "phobert_doc": 0.9368671875,
+      "qlora-qwen15b": 0.97825,
+      "zs-binoculars-phogpt4b": 0.99415625,
+      "zs-fastdetectgpt-phogpt4b": 0.951765625
     },
     "[OOD] Llama-3.1-8B / ai": {
-      "hybrid_lite": 0.9689333333333333,
-      "hybrid": 0.9437,
-      "phobert_doc": 0.9309666666666667,
-      "qlora-qwen15b": 0.9785666666666667,
-      "zs-binoculars-phogpt4b": 0.8786666666666667,
-      "zs-fastdetectgpt-phogpt4b": 0.8146666666666667
+      "hybrid_lite": 0.969125,
+      "hybrid": 0.94015625,
+      "phobert_doc": 0.92015625,
+      "qlora-qwen15b": 0.984765625,
+      "zs-binoculars-phogpt4b": 0.8748125,
+      "zs-fastdetectgpt-phogpt4b": 0.8109375
     },
     "[OOD] Llama-3.1-8B / mixed_human_ai": {
-      "hybrid_lite": 0.9180150753768844,
-      "hybrid": 0.8901256281407035,
-      "phobert_doc": 0.8731658291457286,
-      "qlora-qwen15b": 0.9593634840871021,
-      "zs-binoculars-phogpt4b": 0.7428643216080402,
-      "zs-fastdetectgpt-phogpt4b": 0.6819095477386935
+      "hybrid_lite": 0.9162138819095478,
+      "hybrid": 0.8860081658291458,
+      "phobert_doc": 0.8591865577889447,
+      "qlora-qwen15b": 0.9652402638190954,
+      "zs-binoculars-phogpt4b": 0.7383087311557789,
+      "zs-fastdetectgpt-phogpt4b": 0.6788159547738694
     }
   },
   "boundary_position": {
@@ -162,40 +163,43 @@
         "zs-fastdetectgpt-phogpt4b": 0.7507046568627451
       },
       "0.4-0.6": {
-        "hybrid_lite": 0.9341036676646707,
-        "hybrid": 0.8953967065868264,
-        "phobert_doc": 0.864745508982036,
-        "qlora-qwen15b": 0.9751964820359281,
-        "zs-binoculars-phogpt4b": 0.720565119760479,
-        "zs-fastdetectgpt-phogpt4b": 0.6531811377245509
+        "hybrid_lite": 0.9261260474860336,
+        "hybrid": 0.8879189944134078,
+        "phobert_doc": 0.8589909217877095,
+        "qlora-qwen15b": 0.9712726955307263,
+        "zs-binoculars-phogpt4b": 0.7163233240223463,
+        "zs-fastdetectgpt-phogpt4b": 0.6494064245810056
       },
       ">0.6": {
-        "hybrid_lite": 0.8266687925170068,
-        "hybrid": 0.797204506802721,
-        "phobert_doc": 0.7830250850340136,
-        "qlora-qwen15b": 0.9348533163265306,
-        "zs-binoculars-phogpt4b": 0.6391581632653062,
-        "zs-fastdetectgpt-phogpt4b": 0.6001062925170068
+        "hybrid_lite": 0.8276967592592592,
+        "hybrid": 0.7983912037037038,
+        "phobert_doc": 0.7833912037037037,
+        "qlora-qwen15b": 0.9364699074074074,
+        "zs-binoculars-phogpt4b": 0.6375462962962963,
+        "zs-fastdetectgpt-phogpt4b": 0.6003935185185185
       }
     },
     "boundary_mae": {
       "<0.4": {
+        "phobert_boundary_seed42_raw": 1.607843137254902,
+        "phobert_boundary_seed42_step": 1.6127450980392157,
         "seqxgpt_lite_step": 1.4313725490196079,
-        "seqxgpt_moving_avg": 1.9264705882352942,
         "seqxgpt_raw": 1.8872549019607843,
         "seqxgpt_step": 1.8970588235294117
       },
       "0.4-0.6": {
-        "seqxgpt_lite_step": 1.658682634730539,
-        "seqxgpt_moving_avg": 1.526946107784431,
-        "seqxgpt_raw": 1.4251497005988023,
-        "seqxgpt_step": 1.4311377245508983
+        "phobert_boundary_seed42_raw": 2.6815642458100557,
+        "phobert_boundary_seed42_step": 2.569832402234637,
+        "seqxgpt_lite_step": 1.6089385474860336,
+        "seqxgpt_raw": 1.3966480446927374,
+        "seqxgpt_step": 1.4022346368715084
       },
       ">0.6": {
-        "seqxgpt_lite_step": 1.6122448979591837,
-        "seqxgpt_moving_avg": 1.7346938775510203,
-        "seqxgpt_raw": 1.653061224489796,
-        "seqxgpt_step": 1.6734693877551021
+        "phobert_boundary_seed42_raw": 3.2444444444444445,
+        "phobert_boundary_seed42_step": 3.1259259259259258,
+        "seqxgpt_lite_step": 1.674074074074074,
+        "seqxgpt_raw": 1.711111111111111,
+        "seqxgpt_step": 1.7333333333333334
       }
     }
   },

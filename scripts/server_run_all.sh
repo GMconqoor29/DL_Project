@@ -19,7 +19,6 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 REPO_DIR="$(pwd)"
 VENV="${VENV:-$HOME/venvs/dlproject}"
-BRANCH="${BRANCH:-feat/tv2-zeroshot-features}"
 mkdir -p runs
 LOG="$REPO_DIR/runs/server_run_all.log"
 exec > >(tee -a "$LOG") 2>&1
@@ -37,8 +36,8 @@ for m in vinai/PhoGPT-4B vinai/PhoGPT-4B-Chat Qwen/Qwen2.5-0.5B Qwen/Qwen2.5-0.5
     || { status "LỖI: không tải được $m"; exit 1; }
 done
 
-status "2/5 lấy code branch $BRANCH"
-git fetch -q origin "$BRANCH" && git checkout -q -f -B "$BRANCH" "origin/$BRANCH" || { status "LỖI: git"; exit 1; }
+status "2/5 kiểm tra commit hiện tại (không tự động git checkout -f)"
+git rev-parse --abbrev-ref HEAD
 git log --oneline -1
 
 status "3/5 cài thư viện đã pin"

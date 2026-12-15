@@ -24,6 +24,11 @@ temp
 *~
 weights
 checkpoints
+datasets
+*.pdf
+.agents
+General Plan.txt
+skills-lock.json
 runs
 reports
 tests

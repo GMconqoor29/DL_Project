@@ -89,9 +89,24 @@ def fit_thresholds(val_pairs, calib_pairs, target_fpr=0.01):
     labels = [r['doc_label'] for r, _ in val_pairs]
     if set(labels) != {0, 1} or not calib_pairs:
         raise ValueError('Need both Val classes and nonempty Val-Calib')
-    # Include all-negative operating point; highest threshold wins ties.
-    candidates = [math.nextafter(max(scores), math.inf)] + sorted(set(scores), reverse=True)
-    youden = max(candidates, key=lambda t: classification(labels, [int(s >= t) for s in scores])['tpr'] - classification(labels, [int(s >= t) for s in scores])['fpr'])
+    # Include all-negative operating point; highest threshold wins ties (O(N log N) scan).
+    ordered = sorted(zip(scores, labels), key=lambda pair: pair[0], reverse=True)
+    positives = sum(labels)
+    negatives = len(labels) - positives
+    youden = math.nextafter(ordered[0][0], math.inf)
+    best_j = 0.0
+    tp = fp = i = 0
+    while i < len(ordered):
+        t = ordered[i][0]
+        while i < len(ordered) and ordered[i][0] == t:
+            if ordered[i][1] == 1:
+                tp += 1
+            else:
+                fp += 1
+            i += 1
+        j = tp / positives - fp / negatives
+        if j > best_j:
+            best_j, youden = j, t
     human = sorted((p['doc_score'] for _, p in calib_pairs), reverse=True)
     fpr = math.nextafter(human[math.floor(target_fpr * len(human))], math.inf)
     return dict(youden=youden, low_fpr=fpr, target_fpr=target_fpr)
