@@ -140,9 +140,7 @@
 \end{filecontents*}
 \usepackage[margin=25mm]{geometry}
 \usepackage{fontspec}
-\setmainfont{Latin Modern Roman}
-\setsansfont{Latin Modern Sans}
-\setmonofont{Latin Modern Mono}
+% fontspec defaults to bundled Latin Modern Roman/Sans/Mono in both XeLaTeX and Tectonic.
 \usepackage{amsmath,amssymb,booktabs,tabularx,array}
 \usepackage{float,needspace}
 \usepackage{placeins}
@@ -1034,7 +1032,51 @@ In the first three rows of Table~\ref{tab:errors}, the website flagged a human a
 
 On \reportpath{val_human_0200} the site displayed 49.9 out of 100, just below the decision point. The document decision was correct. The boundary model placed the marker at sentence 1, treating all seven sentences as generated. Reading only the highlight would have reversed the correct decision.
 
-On \reportpath{train_mixed_qwen_1381} the marker at sentence 3 agreed with the recorded two-sentence opening. For this draft, the interface correctly converted the cut to a sentence number. The debug records contain no verified late marker on a mixed draft. A signed error analysis on held-out articles requires individual test predictions and their matched labels. We cannot recover the direction of a miss from absolute errors.
+On \reportpath{train_mixed_qwen_1381} the marker at sentence 3 agreed with the recorded two-sentence opening. For this draft, the interface correctly converted the cut to a sentence number. The debug records contain no verified late marker on a mixed draft; to examine signed errors and domain patterns on held-out data, we next join individual core test and calibration predictions to their ground-truth labels.
+
+\subsection{Held-out false alarms, missed endings and boundary disagreements}
+
+Table~\ref{tab:fpr_domain} breaks down false-alarm rates by domain across all 820 human drafts (320 core test and 500 test-calibration texts: 630 news, 115 Wikipedia and 75 books). For supervised and hybrid detectors, false alarms concentrated in news at both cutoffs: at the primary Youden cutoff, PhoBERT Doc flagged 24.92\% of news drafts (157/630), while Hybrid cut that rate in half to 12.22\% (77/630); at the 1\% FPR cutoff, every false alarm from QLoRA (11/630), Hybrid (5/630), Hybrid Lite (5/630) and PhoBERT Doc (8/630) fell in news. By contrast, zero-shot Binoculars (PhoGPT-4B) had its highest false-alarm rate on Wikipedia (21.74\%, 25/115), consistent with pre-training familiarity on formulaic encyclopedic and journalistic prose.
+
+\begin{table}[H]
+\centering\numtable
+\caption{False-alarm rates by domain on 820 held-out human drafts (630 news, 115 Wikipedia, 75 books).}
+\label{tab:fpr_domain}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Model & Youden & All (820) & News & Wiki & Books & @1\% FPR (All) \\
+\midrule
+QLoRA (Qwen2.5-1.5B*) & 0.9111 & 7.68\% & 8.41\% & 6.96\% & 2.67\% & 1.34\% (11 news) \\
+Hybrid Lite* & 0.9839 & 10.12\% & 11.90\% & 4.35\% & 4.00\% & 0.61\% (5 news) \\
+Hybrid (PhoGPT-4B, s42) & 0.9817 & 10.00\% & 12.22\% & 2.61\% & 2.67\% & 0.61\% (5 news) \\
+PhoBERT Doc (s43) & 0.9757 & 20.49\% & 24.92\% & 6.96\% & 4.00\% & 0.98\% (8 news) \\
+Binoculars (PhoGPT-4B) & -0.9552 & 14.76\% & 13.49\% & 21.74\% & 14.67\% & 0.73\% (4 news, 2 wiki) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Individual held-out cases illustrate both failure modes:
+\begin{itemize}
+\item \textbf{False positives (human flagged as AI):} \reportpath{test_calib_0005} (news, 257 words, formulaic sports transfer report) was flagged by Hybrid (0.9867), PhoBERT Doc (0.9815) and Binoculars (-0.9457). \reportpath{test_id_human_0129} (Wikipedia, 230 words, event chronology from 2007) received a strongly AI-like Binoculars score (-0.8371 vs.\ cutoff -0.9552) and was also flagged by Hybrid (0.9841).
+\item \textbf{False negatives (late switches and short drafts):} In \reportpath{test_mixed_llama_0231} (news, Llama-3.1-8B, $b=10/12$, $b/N=0.83$, 423 words) and \reportpath{test_mixed_llama_0242} ($b=11/14$, $b/N=0.79$, 390 words), only the final two to three sentences were generated in close continuation of clinical or eyewitness reporting; Hybrid (0.4458 and 0.8240) and QLoRA (0.1217 and 0.0020) missed both. Short mixed texts such as \reportpath{test_mixed_llama_0033} (152 words, $b=4/6$) and \reportpath{test_mixed_llama_0326} (155 words, $b=5/8$) also fell below the Youden cutoffs of Hybrid (0.9760 and 0.9505) and PhoBERT Doc (0.9518 and 0.8707).
+\end{itemize}
+
+For boundary localization, we found 36 held-out mixed drafts where both SeqXGPT and SeqXGPT Lite (step) landed within $\pm 1$ sentence of the true switch while PhoBERT Boundary (v1, step) missed by at least four sentences. Table~\ref{tab:boundary_errors} shows three examples. In each case, PhoBERT Boundary fired early (negative signed error of $-9$ to $-12$ sentences) because human-written technical specifications, encyclopedic biographies or macroeconomic prose triggered high sentence probabilities (0.74--1.00) near the beginning of the article. SeqXGPT tracked the token-probability shift at the join itself, jumping sharply at the first generated sentence.
+
+\begin{table}[H]
+\centering\numtable
+\caption{Three held-out mixed drafts where SeqXGPT located the switch within $\pm 1$ sentence while PhoBERT Boundary (v1, step) placed the cut far too early.}
+\label{tab:boundary_errors}
+\begin{tabularx}{\linewidth}{@{}lrrrrrY@{}}
+\toprule
+Sample ID (Domain) & $N$ & $b$ & Seq. & Lite & PhoB. & Sentence probability behavior near the join \\
+\midrule
+\reportpath{test_mixed_llama_0140} (news) & 17 & 13 & 13 & 12 & 1 & SeqXGPT jumps 0.19 $\rightarrow$ 0.53 at sentence 13; PhoBERT scores human phone specs 0.91--0.98 from sentence 1. \\
+\reportpath{test_mixed_llama_0043} (wiki) & 24 & 12 & 12 & 12 & 2 & SeqXGPT stays 0.00--0.12 through sentence 11 then jumps 0.57 $\rightarrow$ 0.99; PhoBERT flags encyclopedic prose 0.74--0.94 from sentence 2. \\
+\reportpath{test_mixed_llama_0378} (news) & 18 & 9 & 9 & 10 & 0 & SeqXGPT rises across the join (0.47 $\rightarrow$ 0.59 $\rightarrow$ 0.95); PhoBERT scores 0.90--1.00 from sentence 0 on formal GDP/Fed prose. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{The website}
 \label{sec:web}
@@ -1068,20 +1110,20 @@ An offline check processed 20 labeled debug texts. In a separate Docker acceptan
 
 \begin{table}[H]
 \centering\numtable
-\caption{Deployment configurations and checks completed by 15 December 2026.}
+\caption{Deployment configurations and checks completed by 16 December 2026.}
 \label{tab:modes}
 \begin{tabular}{@{}llll@{}}
 \toprule
 Mode & Document model & Boundary model & Verification \\
 \midrule
-Fast & PhoBERT Doc & PhoBERT Boundary & Real CPU and Docker requests \\
+Fast & PhoBERT Doc & PhoBERT Boundary & Clean-host CPU Docker \& API \\
 Lite & Hybrid Lite & SeqXGPT Lite & Adapter tests only \\
 Full & Hybrid & SeqXGPT & Adapter tests only \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Lite lacked the separate PhoBERT snapshot and sufficient available memory in the reported test. Full requires a CUDA GPU with at least 24 GB of video memory, including 20 GB free. The test host could not run that path. Fast could reuse the embedded tokenizer and configuration. Its successful rebuild used cached resources, so a first installation on a clean CPU host remains to be checked.
+Lite lacked the separate PhoBERT snapshot and sufficient available memory in the reported test. Full requires a CUDA GPU with at least 24 GB of video memory, including 20 GB free. The test host could not run that path. Fast could reuse the embedded tokenizer and configuration. On 16 December 2026 we verified a full clean-host installation on a Linux x86\_64 CPU machine (AMD Ryzen 5 8645HS, 14.92 GiB RAM) with no prior project images, containers or volumes. Running \texttt{docker compose build --no-cache web} completed in 149.1 s (2.58 GB image). Cold startup with empty volumes downloaded the pinned Hugging Face checkpoints, fell back automatically to the embedded PhoBERT tokenizer when \texttt{vinai/phobert-base-v2} returned HTTP 403, registered Fast mode without \texttt{--dev}, and served HTTP 200 in 66.99 s at 1.011 GiB idle RAM. The acceptance probe (\reportpath{reports/tv6_docker_acceptance_probe.py}) passed all 4/4 real API inferences (0 failures) at 2.062 GiB RAM. Both \texttt{docker compose restart web} (ready in 27.96 s, 1,010 MiB idle) and \texttt{docker compose up -d --force-recreate web} (ready in 28.48 s, 1,021 MiB idle) completed with \texttt{OOMKilled=False} and \texttt{ExitCode=0}, and the post-recreate probe again passed 4/4 inferences at 2.047 GiB RAM.
 
 \section{Difficulties, ethics and threats to validity}
 \label{sec:limits}
@@ -1111,7 +1153,7 @@ For the original PhoBERT Boundary run with seed 42, validation loss reached its 
 \subsection{Training with shuffled sentence labels}
 We shuffled the training labels across sentences and kept the validation labels intact. This breaks the link between a sentence and its training label. If the resulting scores carry no information about authorship, a generated sentence should outrank a human sentence about half the time.
 
-The control run with seed 42 reached a sentence AUROC of 0.5770 on 749 validation documents. We resampled whole documents 1,000 times within each document class to keep sentences from the same text together. The 95\% interval $[0.5498,0.6024]$ excludes 0.5. The control therefore failed to establish chance performance. This result alone cannot establish data leakage. Repeating the shuffle and testing whether sentence position or the pretrained encoder retains predictive information would help identify the source.
+The control run with seed 42 reached a sentence AUROC of 0.5770 on 749 validation documents. We resampled whole documents 1,000 times within each document class to keep sentences from the same text together. The 95\% interval $[0.5498,0.6024]$ excludes 0.5. The control therefore failed to establish chance performance. At the same time, the training history (\reportpath{reports/tv5_review_v2/training/seed42_shuffled.history.json}) shows that validation BCE started at 0.6914 at epoch 1 (near the random-chance entropy $\ln 2 \approx 0.6931$) and rose monotonically across epochs (0.6914, 0.6919, 0.6927, 0.7925) while training BCE dropped to 0.6161 as the model memorized shuffled noise. Thus the run learned no generalizable label signal from the shuffled training set and does not establish data leakage; the above-chance ranking at epoch 1 points instead to residual separation in the pretrained PhoBERT representation or sentence-position effects. Repeating the shuffle across additional seeds and probing an untrained head would isolate the source.
 
 \subsection{Responsible use}
 An editor can use the highlight to ask for earlier drafts or check a source. A score cannot identify the writer, establish misconduct or justify a penalty. Even at the stricter cutoff, the selected PhoBERT model flagged eight human documents. The default website uses the more permissive primary cutoff.
