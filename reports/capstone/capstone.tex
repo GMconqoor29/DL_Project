@@ -775,7 +775,7 @@ A second baseline learns the median fraction $b/N$ from mixed training texts. It
 Table~\ref{tab:boundary} compares each model with a midpoint guess on mixed drafts. For human drafts, the correct result is no highlight. For fully generated drafts, the highlight should start at the first sentence.
 \begin{table}[H]
 \centering\numtable
-\caption{Core test results. Revised PhoBERT uses seed 44 from Section~\ref{sec:reruns} covers the revised runs. MAE in sentences and within-one-sentence accuracy use the 518 mixed texts. Sentence F1 uses all 14,701 sentences. Pure accuracy uses the 719 pure texts.}
+\caption{Core test results. Revised PhoBERT uses seed 44; Section~\ref{sec:reruns} covers the revised runs. MAE in sentences and within-one-sentence accuracy use the 518 mixed texts. Sentence F1 uses all 14,701 sentences. Pure accuracy uses the 719 pure texts.}
 \label{tab:boundary}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -1065,15 +1065,15 @@ For boundary localization, we found 36 held-out mixed drafts where both SeqXGPT 
 
 \begin{table}[H]
 \centering\numtable
-\caption{Three held-out mixed drafts where SeqXGPT located the switch within $\pm 1$ sentence while PhoBERT Boundary (v1, step) placed the cut far too early.}
+\caption{Three held-out mixed drafts where SeqXGPT located the switch within $\pm 1$ sentence while PhoBERT Boundary (v1, step) placed the cut far too early. Sentences are numbered from 1, so the first generated sentence is $b+1$.}
 \label{tab:boundary_errors}
 \begin{tabularx}{\linewidth}{@{}lrrrrrY@{}}
 \toprule
 Sample ID (Domain) & $N$ & $b$ & Seq. & Lite & PhoB. & Sentence probability behavior near the join \\
 \midrule
-\reportpath{test_mixed_llama_0140} (news) & 17 & 13 & 13 & 12 & 1 & SeqXGPT jumps 0.19 $\rightarrow$ 0.53 at sentence 13; PhoBERT scores human phone specs 0.91--0.98 from sentence 1. \\
-\reportpath{test_mixed_llama_0043} (wiki) & 24 & 12 & 12 & 12 & 2 & SeqXGPT stays 0.00--0.12 through sentence 11 then jumps 0.57 $\rightarrow$ 0.99; PhoBERT flags encyclopedic prose 0.74--0.94 from sentence 2. \\
-\reportpath{test_mixed_llama_0378} (news) & 18 & 9 & 9 & 10 & 0 & SeqXGPT rises across the join (0.47 $\rightarrow$ 0.59 $\rightarrow$ 0.95); PhoBERT scores 0.90--1.00 from sentence 0 on formal GDP/Fed prose. \\
+\reportpath{test_mixed_llama_0140} (news) & 17 & 13 & 13 & 12 & 1 & SeqXGPT jumps 0.19 $\rightarrow$ 0.53 at sentence 14; PhoBERT scores human phone specs 0.91--0.98 from sentence 2. \\
+\reportpath{test_mixed_llama_0043} (wiki) & 24 & 12 & 12 & 12 & 2 & SeqXGPT stays 0.00--0.12 through sentence 12 then jumps 0.57 $\rightarrow$ 0.99; PhoBERT flags encyclopedic prose 0.74--0.94 from sentence 3. \\
+\reportpath{test_mixed_llama_0378} (news) & 18 & 9 & 9 & 10 & 0 & SeqXGPT rises across the join (0.47 $\rightarrow$ 0.59 $\rightarrow$ 0.95); PhoBERT scores 0.90--1.00 from sentence 1 on formal GDP/Fed prose. \\
 \bottomrule
 \end{tabularx}
 \end{table}
