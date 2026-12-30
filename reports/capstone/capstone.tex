@@ -222,7 +222,7 @@ Phạm Song Hào & Trained document classifiers and evaluated feature combinatio
 Trần Trung Hiếu & Built the data pipeline, generated mixed texts and plotted evaluation results. \\
 Nguyễn Đức Hoàng & Trained the PhoBERT boundary model and ran the shared evaluation. \\
 Vũ Xuân Sơn & Built the SeqXGPT-style boundary model and compared decoding methods. \\
-Đặng Quốc Vượng & Extracted model scores and built zero-shot detectors. \\
+Đặng Quốc Vượng & Extracted model scores, built zero-shot detectors and trained the QLoRA classifier. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -252,7 +252,7 @@ We trained one model to read the whole draft and another to score the sentences 
 \item We compared document rankings on 1,237 test texts. The area under the receiver operating characteristic curve (AUROC) measures how often a draft containing generated text outranks a human draft, giving half credit for a tie. The selected Hybrid and PhoBERT runs scored 0.924 and 0.896 respectively (Table~\ref{tab:doc}).
 \item We measured mean absolute error (MAE), the average distance in sentences between the predicted and true starts. On 518 mixed drafts, SeqXGPT Lite with one cut averaged 1.556 sentences, compared with 2.031 for a midpoint guess (Table~\ref{tab:boundary}).
 \item We measured the false-positive rate (FPR), the share of human drafts flagged for review. At the stricter cutoff, the selected Hybrid run flagged 5 of 820 drafts (0.61\%, Table~\ref{tab:fpr}).
-\item We integrated both predictions into a website. The default CPU configuration completed all 4 Docker test requests with real model outputs (Table~\ref{tab:modes}).
+\item We integrated both predictions into a website. The default CPU configuration completed all four Docker test requests with real model outputs (Table~\ref{tab:modes}).
 \end{enumerate}
 
 \subsection{Structure of the report}
@@ -400,8 +400,8 @@ Split & Human-written & Fully generated & Mixed & Total \\
 \midrule
 $\coretrain$ & 1,000 & 1,000 & 1,500 & 3,500 \\
 $\corevalid$ & 220 & 199 & 330 & 749 \\
-$\coretest$ (familiar generators) & 170 & 99 & 120 & 389 \\
-$\coretest$ (unfamiliar generators) & 150 & 300 & 398 & 848 \\
+$\coretest$ (ID, familiar generators) & 170 & 99 & 120 & 389 \\
+$\coretest$ (OOD, unfamiliar generators) & 150 & 300 & 398 & 848 \\
 \midrule
 Total & 1,540 & 1,598 & 2,348 & 5,486 \\
 \bottomrule
@@ -450,12 +450,12 @@ For each group of clues we trained a separate logistic regression classifier, ca
 \toprule
 Input & Positive examples & Validation AUROC \\
 \midrule
-First 35 characters of the opening sentence & Fully generated & .6353 \\
-Last 35 characters of the final sentence & Fully generated & .6366 \\
-Last 35 characters of the final sentence & Mixed & .5596 \\
-Word and sentence counts, words per sentence & Both types & .5243 \\
-Characters and punctuation & Both types & .5914 \\
-Up to 30 characters on either side of a cut & Mixed & .5116 \\
+First 35 characters of the opening sentence & Fully generated & 0.6353 \\
+Last 35 characters of the final sentence & Fully generated & 0.6366 \\
+Last 35 characters of the final sentence & Mixed & 0.5596 \\
+Word and sentence counts, words per sentence & Both types & 0.5243 \\
+Characters and punctuation & Both types & 0.5914 \\
+Up to 30 characters on either side of a cut & Mixed & 0.5116 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -593,16 +593,16 @@ Table~\ref{tab:doc} compares the detectors on the full test set and on drafts fr
 \toprule
 & \multicolumn{3}{c}{AUROC} & & \\
 \cmidrule(lr){2-4}
-Detector & All & Familiar & Unfamiliar & Macro-F1 & Precision \\
+Detector & All & ID & OOD & Macro-F1 & Precision \\
 \midrule
-Binoculars (PhoGPT) & .827 & .810 & .835 & .696 & .930 \\
-Binoculars (Qwen) & .917 & .921 & .917 & .796 & .952 \\
-Fast-DetectGPT (PhoGPT) & .770 & .747 & .780 & .654 & .890 \\
-Fast-DetectGPT (Qwen) & .903 & .893 & .907 & .783 & .936 \\
-PhoBERT & .896 & .903 & .903 & .791 & .927 \\
-Hybrid & .924 & .929 & .925 & .794 & .957 \\
-Hybrid Lite & .946 & .954 & .945 & .844 & .958 \\
-Qwen with QLoRA & .975 & .988 & .965 & .892 & .966 \\
+Binoculars (PhoGPT) & 0.827 & 0.810 & 0.835 & 0.696 & 0.930 \\
+Binoculars (Qwen) & 0.917 & 0.921 & 0.917 & 0.796 & 0.952 \\
+Fast-DetectGPT (PhoGPT) & 0.770 & 0.747 & 0.780 & 0.654 & 0.890 \\
+Fast-DetectGPT (Qwen) & 0.903 & 0.893 & 0.907 & 0.783 & 0.936 \\
+PhoBERT & 0.896 & 0.903 & 0.903 & 0.791 & 0.927 \\
+Hybrid & 0.924 & 0.929 & 0.925 & 0.794 & 0.957 \\
+Hybrid Lite & 0.946 & 0.954 & 0.945 & 0.844 & 0.958 \\
+QLoRA & 0.975 & 0.988 & 0.965 & 0.892 & 0.966 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -654,12 +654,12 @@ Detector & Correct flags & False alarms & Correct flags & False alarms \\
 PhoBERT & 761 & 60 & 209 & 3 \\
 Hybrid & 728 & 33 & 384 & 3 \\
 Hybrid Lite & 791 & 35 & 475 & 1 \\
-Qwen with QLoRA & 840 & 30 & 620 & 6 \\
+QLoRA & 840 & 30 & 620 & 6 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The stricter thresholds also produce different test false-alarm rates across detectors. Hybrid Lite has one in 320 (0.31\%). The Qwen classifier has six (1.88\%). Both used the same validation target. Reporting both achieved rates gives a fairer picture of the review workload than comparing only the number of positives each finds. These counts use the core test. The additional human-only test pool serves a separate false-alarm check.
+The stricter thresholds also produce different test false-alarm rates across detectors. Hybrid Lite has one in 320 (0.31\%). QLoRA has six (1.88\%). Both used the same validation target. Reporting both achieved rates gives a fairer picture of the review workload than comparing only the number of positives each finds. These counts use the core test. The additional human-only test pool serves a separate false-alarm check.
 
 \subsection{False alarms on 820 human drafts}
 
@@ -689,11 +689,11 @@ We grouped drafts by PhoBERT token count and then separately by source. Each row
 
 \begin{table}[H]
 \centering\numtable
-\caption{Within-group AUROC. Lite denotes Hybrid Lite. Binoculars and Fast-DetectGPT use PhoGPT.}
+\caption{Within-group AUROC. Binoculars and Fast-DetectGPT use PhoGPT.}
 \label{tab:slices}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-Group & Total & Human & PhoBERT & Hybrid & Lite & QLoRA & Binoculars & Fast-DetectGPT \\
+Group & Total & Human & PhoBERT & Hybrid & Hybrid Lite & QLoRA & Binoculars & Fast-DetectGPT \\
 \midrule
 $<250$ & 437 & 110 & 0.882 & 0.908 & 0.938 & 0.961 & 0.814 & 0.739 \\
 250--450 & 668 & 159 & 0.904 & 0.929 & 0.947 & 0.980 & 0.825 & 0.775 \\
@@ -718,7 +718,7 @@ Table~\ref{tab:generator} separates fully generated drafts from mixed drafts for
 \label{tab:generator}
 \begin{tabular}{@{}llrrrrrrr@{}}
 \toprule
-Generator & Type & Count & PhoBERT & Hybrid & Lite & QLoRA & Binoculars & Fast-DetectGPT \\
+Generator & Type & Count & PhoBERT & Hybrid & Hybrid Lite & QLoRA & Binoculars & Fast-DetectGPT \\
 \midrule
 Qwen2.5-7B & AI & 29 & 0.960 & 0.975 & 0.979 & 0.993 & 0.927 & 0.869 \\
 Qwen2.5-7B & Mixed & 120 & 0.872 & 0.894 & 0.931 & 0.976 & 0.716 & 0.669 \\
@@ -775,28 +775,28 @@ A second baseline learns the median fraction $b/N$ from mixed training texts. It
 Table~\ref{tab:boundary} compares each model with a midpoint guess on mixed drafts. For human drafts, the correct result is no highlight. For fully generated drafts, the highlight should start at the first sentence.
 \begin{table}[H]
 \centering\numtable
-\caption{Core test results. Revised PhoBERT uses seed 44; Section~\ref{sec:reruns} covers the revised runs. MAE in sentences and within-one-sentence accuracy use the 518 mixed texts. Sentence F1 uses all 14,701 sentences. Pure accuracy uses the 719 pure texts.}
+\caption{Core test results. Revised PhoBERT uses seed 44; Section~\ref{sec:reruns} covers the revised runs. MAE in sentences and Acc@1 use the 518 mixed texts. Sentence F1 uses all 14,701 sentences. Pure accuracy uses the 719 pure texts.}
 \label{tab:boundary}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
-Method & Sentence F1 & MAE & Within 1 sentence & Pure accuracy \\
+Method & Sentence F1 & MAE & Acc@1 & Pure accuracy \\
 \midrule
-Midpoint & .657 & 2.031 & .461 & .000 \\
-PhoBERT original, raw & .864 & 2.405 & .477 & .694 \\
-PhoBERT original, one cut & .864 & 2.338 & .492 & .707 \\
-PhoBERT revised, raw & .858 & 2.378 & .496 & .655 \\
-PhoBERT revised, one cut & .859 & 2.185 & .531 & .663 \\
-SeqXGPT-style, raw & .895 & 1.672 & .566 & .726 \\
-SeqXGPT-style, one cut & .894 & 1.683 & .566 & .726 \\
-SeqXGPT Lite, raw & .895 & 1.517 & .656 & .697 \\
-SeqXGPT Lite, one cut & .896 & 1.556 & .654 & .698 \\
+Midpoint & 0.657 & 2.031 & 0.461 & 0.000 \\
+PhoBERT original, raw & 0.864 & 2.405 & 0.477 & 0.694 \\
+PhoBERT original, one cut & 0.864 & 2.338 & 0.492 & 0.707 \\
+PhoBERT revised, raw & 0.858 & 2.378 & 0.496 & 0.655 \\
+PhoBERT revised, one cut & 0.859 & 2.185 & 0.531 & 0.663 \\
+SeqXGPT, raw & 0.895 & 1.672 & 0.566 & 0.726 \\
+SeqXGPT, one cut & 0.894 & 1.683 & 0.566 & 0.726 \\
+SeqXGPT Lite, raw & 0.895 & 1.517 & 0.656 & 0.697 \\
+SeqXGPT Lite, one cut & 0.896 & 1.556 & 0.654 & 0.698 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-On the OOD mixed texts in these runs, the one-cut SeqXGPT Lite model averaged 1.618 sentences of error against 1.741 for SeqXGPT with PhoGPT features and 2.357 for the original PhoBERT model. Across all mixed texts the Lite decoder placed 339 of 518 markers within one sentence. Requiring one continuous passage raised its mean error slightly compared with raw scores.
+On the OOD mixed texts in these runs, the one-cut SeqXGPT Lite model averaged 1.618 sentences of error against 1.741 for SeqXGPT with PhoGPT features and 2.357 for the original PhoBERT model. Across all mixed texts SeqXGPT Lite placed 339 of 518 markers within one sentence. Requiring one continuous passage raised its mean error slightly compared with raw scores.
 
-On the full mixed set, the paired difference in one-cut MAE relative to the original PhoBERT model was $-0.65$ sentences for SeqXGPT (95\% interval $[-0.90,-0.42]$) and $-0.78$ for Lite ($[-1.04,-0.52]$). These intervals describe the available runs. They do not measure variation between training seeds.
+On the full mixed set, the paired difference in one-cut MAE relative to the original PhoBERT model was $-0.65$ sentences for SeqXGPT (95\% interval $[-0.90,-0.42]$) and $-0.78$ for SeqXGPT Lite ($[-1.04,-0.52]$). These intervals describe the available runs. They do not measure variation between training seeds.
 
 
 For SeqXGPT Lite, averaging each score with its neighbors raised pure-text accuracy from 0.697 to 0.757 but increased mixed-text MAE from 1.517 to 1.624 sentences. For an editor checking only the marked sentence, the exact match rate fell from 0.3707 to 0.3108 (Table~\ref{tab:distances}).
@@ -818,12 +818,12 @@ PhoBERT original, raw & 0.2471 & 0.4768 & 0.6564 & 2.4054 \\
 PhoBERT original, one cut & 0.2548 & 0.4923 & 0.6680 & 2.3378 \\
 PhoBERT revised, raw & 0.2510 & 0.4961 & 0.6583 & 2.3784 \\
 PhoBERT revised, one cut & 0.2664 & 0.5309 & 0.6892 & 2.1853 \\
-SeqXGPT raw & 0.2761 & 0.5656 & 0.7722 & 1.6718 \\
-SeqXGPT averaged & 0.2452 & 0.5695 & 0.7548 & 1.7432 \\
-SeqXGPT one cut & 0.2741 & 0.5656 & 0.7722 & 1.6834 \\
-Lite raw & 0.3707 & 0.6564 & 0.7954 & 1.5174 \\
-Lite averaged & 0.3108 & 0.6293 & 0.7992 & 1.6236 \\
-Lite one cut & 0.3687 & 0.6544 & 0.7896 & 1.5560 \\
+SeqXGPT, raw & 0.2761 & 0.5656 & 0.7722 & 1.6718 \\
+SeqXGPT, averaged & 0.2452 & 0.5695 & 0.7548 & 1.7432 \\
+SeqXGPT, one cut & 0.2741 & 0.5656 & 0.7722 & 1.6834 \\
+SeqXGPT Lite, raw & 0.3707 & 0.6564 & 0.7954 & 1.5174 \\
+SeqXGPT Lite, averaged & 0.3108 & 0.6293 & 0.7992 & 1.6236 \\
+SeqXGPT Lite, one cut & 0.3687 & 0.6544 & 0.7896 & 1.5560 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -872,7 +872,7 @@ Using the original checkpoints, Figure~\ref{fig:boundpos} groups mixed drafts by
 \addplot[rust,thick,mark=triangle*] coordinates {(1,1.613) (2,2.570) (3,3.126)};
 \addlegendentry{PhoBERT}
 \addplot[sea,thick,mark=square*] coordinates {(1,1.897) (2,1.402) (3,1.733)};
-\addlegendentry{SeqXGPT-style}
+\addlegendentry{SeqXGPT}
 \addplot[mainblue,very thick,mark=*] coordinates {(1,1.431) (2,1.609) (3,1.674)};
 \addlegendentry{SeqXGPT Lite}
 \end{axis}
@@ -881,7 +881,7 @@ Using the original checkpoints, Figure~\ref{fig:boundpos} groups mixed drafts by
 \label{fig:boundpos}
 \end{figure}
 
-In the recorded runs, PhoBERT's error rose from 1.61 sentences for an early switch to 3.13 for a late one. With Lite the corresponding values were 1.43 and 1.67. A large distance alone cannot tell us whether the marker fell before or after the join.
+In the recorded runs, PhoBERT's error rose from 1.61 sentences for an early switch to 3.13 for a late one. With SeqXGPT Lite the corresponding values were 1.43 and 1.67. A large distance alone cannot tell us whether the marker fell before or after the join.
 
 \section{Generalization and robustness}
 \label{sec:stress}
@@ -899,13 +899,13 @@ Decoder & ID & OOD & OOD Acc@1 \\
 \midrule
 PhoBERT original & 2.2750 & 2.3568 & 0.5075 \\
 PhoBERT revised (seed 44) & 2.0833 & 2.2161 & 0.5302 \\
-SeqXGPT one cut & 1.4917 & 1.7412 & 0.5628 \\
-Lite one cut & 1.3500 & 1.6181 & 0.6457 \\
+SeqXGPT, one cut & 1.4917 & 1.7412 & 0.5628 \\
+SeqXGPT Lite, one cut & 1.3500 & 1.6181 & 0.6457 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-With one cut, Lite found the transition within a sentence on 64.6\% of unfamiliar mixed drafts. All 398 of those continuations came from Llama. The document experiment also includes Gemma, but provides no evidence about where a Gemma continuation would be located.
+With one cut, SeqXGPT Lite found the transition within a sentence on 64.6\% of unfamiliar mixed drafts. All 398 of those continuations came from Llama. The document experiment also includes Gemma, but provides no evidence about where a Gemma continuation would be located.
 
 \subsection{External collections}
 
@@ -920,9 +920,9 @@ We tested the same detectors on three external collections (Table~\ref{tab:stres
 \cmidrule(lr){3-4}\cmidrule(l){5-6}
 Test set & Texts & AUROC & Macro-F1 & AUROC & Macro-F1 \\
 \midrule
-Vũ Trọng Phụng literature & 911 & .9992 & .943 & .9997 & .938 \\
-Commercial-generator news & 1,000 & .9298 & .847 & .9398 & .880 \\
-Rewriting, all stages pooled & 3,872 & .9520 & .588 & .9470 & .524 \\
+Vũ Trọng Phụng literature & 911 & 0.9992 & 0.943 & 0.9997 & 0.938 \\
+Commercial-generator news & 1,000 & 0.9298 & 0.847 & 0.9398 & 0.880 \\
+Rewriting, all stages pooled & 3,872 & 0.9520 & 0.588 & 0.9470 & 0.524 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -931,7 +931,7 @@ Across the three Hybrid runs, mean AUROC was 0.947 on ST3 while macro-F1 fell fr
 
 \begin{table}[H]
 \centering\numtable
-\caption{Hybrid seed 42 at its core Youden cutoff. Hits and misses count positives. False alarms and correct rejections count human texts.}
+\caption{Hybrid seed 42 at its primary cutoff. Hits and misses count positives. False alarms and correct rejections count human texts.}
 \label{tab:confusion}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
@@ -1032,44 +1032,44 @@ In the first three rows of Table~\ref{tab:errors}, the website flagged a human a
 
 On \reportpath{val_human_0200} the site displayed 49.9 out of 100, just below the decision point. The document decision was correct. The boundary model placed the marker at sentence 1, treating all seven sentences as generated. Reading only the highlight would have reversed the correct decision.
 
-On \reportpath{train_mixed_qwen_1381} the marker at sentence 3 agreed with the recorded two-sentence opening. For this draft, the interface correctly converted the cut to a sentence number. The debug records contain no verified late marker on a mixed draft; to examine signed errors and domain patterns on held-out data, we next join individual core test and calibration predictions to their ground-truth labels.
+On \reportpath{train_mixed_qwen_1381} the marker at sentence 3 agreed with the recorded two-sentence opening. For this draft, the interface correctly converted the cut to a sentence number. The debug records contain no verified late marker on a mixed draft. The next subsection examines signed errors and domain patterns on held-out data.
 
 \subsection{Held-out false alarms, missed endings and boundary disagreements}
 
-Table~\ref{tab:fpr_domain} breaks down false-alarm rates by domain across all 820 human drafts (320 core test and 500 test-calibration texts: 630 news, 115 Wikipedia and 75 books). For supervised and hybrid detectors, false alarms concentrated in news at both cutoffs: at the primary Youden cutoff, PhoBERT Doc flagged 24.92\% of news drafts (157/630), while Hybrid cut that rate in half to 12.22\% (77/630); at the 1\% FPR cutoff, every false alarm from QLoRA (11/630), Hybrid (5/630), Hybrid Lite (5/630) and PhoBERT Doc (8/630) fell in news. By contrast, zero-shot Binoculars (PhoGPT-4B) had its highest false-alarm rate on Wikipedia (21.74\%, 25/115), consistent with pre-training familiarity on formulaic encyclopedic and journalistic prose.
+Table~\ref{tab:fpr_domain} breaks down false-alarm rates by domain across all 820 human drafts (320 core test and 500 test-calibration texts: 630 news, 115 Wikipedia and 75 books). For supervised and hybrid detectors, false alarms concentrated in news at both cutoffs: at the primary cutoff, PhoBERT flagged 24.92\% of news drafts (157/630), while Hybrid cut that rate in half to 12.22\% (77/630); at the stricter cutoff, every false alarm from QLoRA (11/630), Hybrid (5/630), Hybrid Lite (5/630) and PhoBERT (8/630) fell in news. By contrast, zero-shot Binoculars (PhoGPT) had its highest false-alarm rate on Wikipedia (21.74\%, 25/115), consistent with pre-training familiarity on formulaic encyclopedic and journalistic prose.
 
 \begin{table}[H]
 \centering\numtable
-\caption{False-alarm rates by domain on 820 held-out human drafts (630 news, 115 Wikipedia, 75 books).}
+\caption{False-alarm rates by domain on 820 held-out human drafts (630 news, 115 Wikipedia, 75 books). The four middle rate columns use the primary cutoff; the last column uses the stricter one.}
 \label{tab:fpr_domain}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-Model & Youden & All (820) & News & Wiki & Books & @1\% FPR (All) \\
+Detector & Primary cutoff & All (820) & News & Wiki & Books & Stricter (all) \\
 \midrule
-QLoRA (Qwen2.5-1.5B*) & 0.9111 & 7.68\% & 8.41\% & 6.96\% & 2.67\% & 1.34\% (11 news) \\
-Hybrid Lite* & 0.9839 & 10.12\% & 11.90\% & 4.35\% & 4.00\% & 0.61\% (5 news) \\
-Hybrid (PhoGPT-4B, s42) & 0.9817 & 10.00\% & 12.22\% & 2.61\% & 2.67\% & 0.61\% (5 news) \\
-PhoBERT Doc (s43) & 0.9757 & 20.49\% & 24.92\% & 6.96\% & 4.00\% & 0.98\% (8 news) \\
-Binoculars (PhoGPT-4B) & -0.9552 & 14.76\% & 13.49\% & 21.74\% & 14.67\% & 0.73\% (4 news, 2 wiki) \\
+QLoRA & 0.9111 & 7.68\% & 8.41\% & 6.96\% & 2.67\% & 1.34\% (11 news) \\
+Hybrid Lite & 0.9839 & 10.12\% & 11.90\% & 4.35\% & 4.00\% & 0.61\% (5 news) \\
+Hybrid & 0.9817 & 10.00\% & 12.22\% & 2.61\% & 2.67\% & 0.61\% (5 news) \\
+PhoBERT & 0.9757 & 20.49\% & 24.92\% & 6.96\% & 4.00\% & 0.98\% (8 news) \\
+Binoculars (PhoGPT) & $-0.9552$ & 14.76\% & 13.49\% & 21.74\% & 14.67\% & 0.73\% (4 news, 2 wiki) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Individual held-out cases illustrate both failure modes:
 \begin{itemize}
-\item \textbf{False positives (human flagged as AI):} \reportpath{test_calib_0005} (news, 257 words, formulaic sports transfer report) was flagged by Hybrid (0.9867), PhoBERT Doc (0.9815) and Binoculars (-0.9457). \reportpath{test_id_human_0129} (Wikipedia, 230 words, event chronology from 2007) received a strongly AI-like Binoculars score (-0.8371 vs.\ cutoff -0.9552) and was also flagged by Hybrid (0.9841).
-\item \textbf{False negatives (late switches and short drafts):} In \reportpath{test_mixed_llama_0231} (news, Llama-3.1-8B, $b=10/12$, $b/N=0.83$, 423 words) and \reportpath{test_mixed_llama_0242} ($b=11/14$, $b/N=0.79$, 390 words), only the final two to three sentences were generated in close continuation of clinical or eyewitness reporting; Hybrid (0.4458 and 0.8240) and QLoRA (0.1217 and 0.0020) missed both. Short mixed texts such as \reportpath{test_mixed_llama_0033} (152 words, $b=4/6$) and \reportpath{test_mixed_llama_0326} (155 words, $b=5/8$) also fell below the Youden cutoffs of Hybrid (0.9760 and 0.9505) and PhoBERT Doc (0.9518 and 0.8707).
+\item \textbf{False positives (human flagged as AI):} \reportpath{test_calib_0005} (news, 257 words, formulaic sports transfer report) was flagged by Hybrid (0.9867), PhoBERT (0.9815) and Binoculars (-0.9457). \reportpath{test_id_human_0129} (Wikipedia, 230 words, event chronology from 2007) received a strongly AI-like Binoculars score (-0.8371 vs.\ cutoff -0.9552) and was also flagged by Hybrid (0.9841).
+\item \textbf{False negatives (late switches and short drafts):} In \reportpath{test_mixed_llama_0231} (news, Llama-3.1-8B, $b=10/12$, $b/N=0.83$, 423 words) and \reportpath{test_mixed_llama_0242} ($b=11/14$, $b/N=0.79$, 390 words), only the final two to three sentences were generated in close continuation of clinical or eyewitness reporting; Hybrid (0.4458 and 0.8240) and QLoRA (0.1217 and 0.0020) missed both. Short mixed texts such as \reportpath{test_mixed_llama_0033} (152 words, $b=4/6$) and \reportpath{test_mixed_llama_0326} (155 words, $b=5/8$) also scored below the primary cutoffs of Hybrid (scores 0.9760 and 0.9505) and PhoBERT (scores 0.9518 and 0.8707).
 \end{itemize}
 
-For boundary localization, we found 36 held-out mixed drafts where both SeqXGPT and SeqXGPT Lite (step) landed within $\pm 1$ sentence of the true switch while PhoBERT Boundary (v1, step) missed by at least four sentences. Table~\ref{tab:boundary_errors} shows three examples. In each case, PhoBERT Boundary fired early (negative signed error of $-9$ to $-12$ sentences) because human-written technical specifications, encyclopedic biographies or macroeconomic prose triggered high sentence probabilities (0.74--1.00) near the beginning of the article. SeqXGPT tracked the token-probability shift at the join itself, jumping sharply at the first generated sentence.
+For boundary localization, we found 36 held-out mixed drafts where both SeqXGPT and SeqXGPT Lite (one cut) landed within $\pm 1$ sentence of the true switch while PhoBERT Boundary (original, one cut) missed by at least four sentences. Table~\ref{tab:boundary_errors} shows three examples. In each case, PhoBERT Boundary fired early (negative signed error of $-9$ to $-12$ sentences) because human-written technical specifications, encyclopedic biographies or macroeconomic prose triggered high sentence probabilities (0.74--1.00) near the beginning of the article. SeqXGPT tracked the token-probability shift at the join itself, jumping sharply at the first generated sentence.
 
 \begin{table}[H]
 \centering\numtable
-\caption{Three held-out mixed drafts where SeqXGPT located the switch within $\pm 1$ sentence while PhoBERT Boundary (v1, step) placed the cut far too early. Sentences are numbered from 1, so the first generated sentence is $b+1$.}
+\caption{Three held-out mixed drafts where SeqXGPT located the switch within $\pm 1$ sentence while PhoBERT Boundary (original, one cut) placed the cut far too early. Columns Seq., Seq. Lite and PhoB. give the predicted cut $\hat b$ from SeqXGPT, SeqXGPT Lite and PhoBERT Boundary. Sentences are numbered from 1, so the first generated sentence is $b+1$.}
 \label{tab:boundary_errors}
 \begin{tabularx}{\linewidth}{@{}lrrrrrY@{}}
 \toprule
-Sample ID (Domain) & $N$ & $b$ & Seq. & Lite & PhoB. & Sentence probability behavior near the join \\
+Sample ID (Domain) & $N$ & $b$ & Seq. & Seq. Lite & PhoB. & Sentence probability behavior near the join \\
 \midrule
 \reportpath{test_mixed_llama_0140} (news) & 17 & 13 & 13 & 12 & 1 & SeqXGPT jumps 0.19 $\rightarrow$ 0.53 at sentence 14; PhoBERT scores human phone specs 0.91--0.98 from sentence 2. \\
 \reportpath{test_mixed_llama_0043} (wiki) & 24 & 12 & 12 & 12 & 2 & SeqXGPT stays 0.00--0.12 through sentence 12 then jumps 0.57 $\rightarrow$ 0.99; PhoBERT flags encyclopedic prose 0.74--0.94 from sentence 3. \\
@@ -1169,7 +1169,7 @@ Several versions of an article can occur within one split. Our bootstrap resampl
 \label{sec:end}
 The editor can ask the website to flag a draft and suggest a starting sentence. In our six-sentence example these are separate decisions, and the recorded disagreements give a practical reason to display both. On unfamiliar generators the evaluated QLoRA run achieved 0.965 document AUROC. For unfamiliar mixed texts, the tested SeqXGPT Lite model with one cut missed the join by 1.62 sentences on average.
 
-Fast is the configuration we verified on a CPU. Its original PhoBERT boundary model missed the join by 2.34 sentences on the pooled mixed set, compared with 2.03 for a midpoint guess. The revised checkpoint selected on validation data averaged 2.19 sentences of error. It has yet to be tested in the website. Before recommending automatic highlighting, we would measure Lite on the same host and record both the extra waiting time and the direction of each location error.
+Fast is the configuration we verified on a CPU. Its original PhoBERT boundary model missed the join by 2.34 sentences on the pooled mixed set, compared with 2.03 for a midpoint guess. The revised checkpoint selected on validation data averaged 2.19 sentences of error. It has yet to be tested in the website. Before recommending automatic highlighting, we would measure the Lite configuration on the same host and record both the extra waiting time and the direction of each location error.
 
 The next data collection could ask participating writers to retain their draft histories. With those records, we could test naturally revised passages and measure several switches in the same text. A matched rewriting test could carry the same documents through each stage to distinguish a change in the wording from a change in which documents pass filtering. The variation across training runs and the above-chance result with shuffled labels warrant further checks before changing the default model.
 
@@ -1281,7 +1281,7 @@ Model & Optimization & Architecture and selection \\
 \midrule
 PhoBERT Doc and both hybrids & BCE, encoder $2\times10^{-5}$, head $10^{-4}$, batch 4, accumulation 4, weight decay 0.01, warm-up fraction 0.1 & PhoBERT-base-v2, attention width 256, hybrid hidden width 256, dropout 0.15. Up to 6 epochs, patience 2, validation AUROC then loss. \\
 QLoRA & Cross-entropy, $2\times10^{-4}$, batch 1, accumulation 16, 2 epochs, validation AUROC & Qwen2.5-1.5B, 1,024 tokens, 4-bit NF4 with double quantization, rank 16, scale parameter $\alpha=32$, dropout 0.05. \\
-SeqXGPT and Lite & Sentence BCE, $10^{-3}$, batch 16, 10 epochs, minimum validation loss & Two 32-channel convolutions, kernel 3. Two BiLSTM layers with 32 units per direction. \\
+SeqXGPT and SeqXGPT Lite & Sentence BCE, $10^{-3}$, batch 16, 10 epochs, minimum validation loss & Two 32-channel convolutions, kernel 3. Two BiLSTM layers with 32 units per direction. \\
 Original PhoBERT Boundary & Sentence BCE, $2\times10^{-5}$, accumulation 4, two windows per encoder batch, patience 3 & PhoBERT-base-v2, 256 tokens per chunk, LSTM width 128 per direction, dropout 0.1. Stopped at 7 of 10 epochs, best validation BCE 0.8354763. \\
 \bottomrule
 \end{tabularx}
@@ -1302,7 +1302,7 @@ Table~\ref{tab:thresholds} pairs each score with its own cutoffs because the num
 \label{tab:thresholds}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-Detector & All & ID & OOD & Macro-F1 & Youden & Strict \\
+Detector & All & ID & OOD & Macro-F1 & Primary & Stricter \\
 \midrule
 PhoBERT & 0.8956 & 0.9028 & 0.9028 & 0.7911 & $0.975716$ & $0.981346$ \\
 Hybrid & 0.9242 & 0.9287 & 0.9253 & 0.7944 & $0.981736$ & $0.985990$ \\
@@ -1326,14 +1326,14 @@ Entropy (Qwen) & 0.6766 & 0.6442 & 0.6934 & 0.5734 & $-2.454884$ & $-1.735516$ \
 
 For the simple PhoGPT scores, the mean log probability and negative log rank gave similar rankings. Entropy was much closer to random ordering. An uncertain next token need not distinguish authorship if humans and generators both have many plausible ways to finish a phrase.
 
-In Table~\ref{tab:pool}, logistic regression flagged book passages at the strict cutoff even though the four main classifiers recorded no false alarms on that small group.
+In Table~\ref{tab:pool}, logistic regression flagged book passages at the stricter cutoff even though the four main classifiers recorded no false alarms on that small group.
 \begin{table}[H]
 \centering\numtable
-\caption{False alarms on the combined human pool. Both FPR columns use 820 texts. Domain columns give strict FPR. Rates are percentages.}
+\caption{False alarms on the combined human pool. Both FPR columns use 820 texts. Domain columns give stricter-cutoff FPR. Rates are percentages.}
 \label{tab:pool}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Detector & Primary FPR & Strict FPR & News & Wiki & Books \\
+Detector & Primary FPR & Stricter FPR & News & Wiki & Books \\
 \midrule
 PhoBERT & 20.49 & 0.98 & 1.27 & 0.00 & 0.00 \\
 Hybrid & 10.00 & 0.61 & 0.79 & 0.00 & 0.00 \\
@@ -1364,10 +1364,10 @@ For these runs, both Hybrid Lite intervals in Table~\ref{tab:ci} exclude zero. F
 \toprule
 Comparison & Metric & Difference & 95\% interval \\
 \midrule
-Hybrid minus PhoBERT & AUROC & +.0286 & $[+.0171,+.0393]$ \\
-Hybrid minus PhoBERT & Macro-F1 & +.0033 & $[-.0175,+.0247]$ \\
-Hybrid Lite minus PhoBERT & AUROC & +.0509 & $[+.0367,+.0649]$ \\
-Hybrid Lite minus PhoBERT & Macro-F1 & +.0526 & $[+.0311,+.0744]$ \\
+Hybrid minus PhoBERT & AUROC & +0.0286 & $[+0.0171,+0.0393]$ \\
+Hybrid minus PhoBERT & Macro-F1 & +0.0033 & $[-0.0175,+0.0247]$ \\
+Hybrid Lite minus PhoBERT & AUROC & +0.0509 & $[+0.0367,+0.0649]$ \\
+Hybrid Lite minus PhoBERT & Macro-F1 & +0.0526 & $[+0.0311,+0.0744]$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1402,14 +1402,14 @@ For the original PhoBERT boundary model, even the lower end of the one-cut MAE i
 \toprule
 Decoder & MAE & MAE interval & Sentence F1 interval \\
 \midrule
-PhoBERT raw & 2.4054 & [2.1709, 2.6340] & [0.8526, 0.8760] \\
-PhoBERT one cut & 2.3378 & [2.1089, 2.5575] & [0.8519, 0.8763] \\
-SeqXGPT raw & 1.6718 & [1.5242, 1.8224] & [0.8836, 0.9051] \\
-SeqXGPT averaged & 1.7432 & [1.5879, 1.9015] & [0.8833, 0.9051] \\
-SeqXGPT one cut & 1.6834 & [1.5350, 1.8383] & [0.8827, 0.9049] \\
-Lite raw & 1.5174 & [1.3391, 1.6975] & [0.8840, 0.9065] \\
-Lite averaged & 1.6236 & [1.4377, 1.8077] & [0.8854, 0.9076] \\
-Lite one cut & 1.5560 & [1.3634, 1.7452] & [0.8841, 0.9068] \\
+PhoBERT original, raw & 2.4054 & [2.1709, 2.6340] & [0.8526, 0.8760] \\
+PhoBERT original, one cut & 2.3378 & [2.1089, 2.5575] & [0.8519, 0.8763] \\
+SeqXGPT, raw & 1.6718 & [1.5242, 1.8224] & [0.8836, 0.9051] \\
+SeqXGPT, averaged & 1.7432 & [1.5879, 1.9015] & [0.8833, 0.9051] \\
+SeqXGPT, one cut & 1.6834 & [1.5350, 1.8383] & [0.8827, 0.9049] \\
+SeqXGPT Lite, raw & 1.5174 & [1.3391, 1.6975] & [0.8840, 0.9065] \\
+SeqXGPT Lite, averaged & 1.6236 & [1.4377, 1.8077] & [0.8854, 0.9076] \\
+SeqXGPT Lite, one cut & 1.5560 & [1.3634, 1.7452] & [0.8841, 0.9068] \\
 \bottomrule
 \end{tabular}
 \end{table}
